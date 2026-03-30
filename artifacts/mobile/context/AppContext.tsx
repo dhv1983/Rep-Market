@@ -5,7 +5,7 @@ import React, {
   useEffect,
   useState,
 } from "react";
-import { ExerciseType } from "@/types/exercise";
+import { ExerciseType, EXERCISES } from "@/types/exercise";
 import {
   addRecord,
   deleteRecord,
@@ -46,10 +46,10 @@ function getPreviousDate(date: string): string {
   return `${y}-${m}-${da}`;
 }
 
-interface Totals {
-  pushups: number;
-  planks: number;
-  squats: number;
+type Totals = Record<ExerciseType, number>;
+
+function emptyTotals(): Totals {
+  return Object.fromEntries(EXERCISES.map((e) => [e.type, 0])) as Totals;
 }
 
 interface AppContextValue {
@@ -69,21 +69,23 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [selectedDate, setSelectedDate] = useState<string>(getTodayDate());
-  const [totals, setTotals] = useState<Totals>({ pushups: 0, planks: 0, squats: 0 });
-  const [yesterdayTotals, setYesterdayTotals] = useState<Totals>({ pushups: 0, planks: 0, squats: 0 });
+  const [totals, setTotals] = useState<Totals>(emptyTotals());
+  const [yesterdayTotals, setYesterdayTotals] = useState<Totals>(emptyTotals());
 
   const refreshTotals = useCallback(async () => {
     const yesterday = getPreviousDate(selectedDate);
-    const [pu, pl, sq, ypu, ypl, ysq] = await Promise.all([
-      getDailyTotal("pushups", selectedDate),
-      getDailyTotal("planks", selectedDate),
-      getDailyTotal("squats", selectedDate),
-      getDailyTotal("pushups", yesterday),
-      getDailyTotal("planks", yesterday),
-      getDailyTotal("squats", yesterday),
+    const [todayResults, yesterdayResults] = await Promise.all([
+      Promise.all(EXERCISES.map((e) => getDailyTotal(e.type, selectedDate))),
+      Promise.all(EXERCISES.map((e) => getDailyTotal(e.type, yesterday))),
     ]);
-    setTotals({ pushups: pu, planks: pl, squats: sq });
-    setYesterdayTotals({ pushups: ypu, planks: ypl, squats: ysq });
+    const newTotals = emptyTotals();
+    const newYesterday = emptyTotals();
+    EXERCISES.forEach((e, i) => {
+      newTotals[e.type] = todayResults[i];
+      newYesterday[e.type] = yesterdayResults[i];
+    });
+    setTotals(newTotals);
+    setYesterdayTotals(newYesterday);
   }, [selectedDate]);
 
   useEffect(() => {

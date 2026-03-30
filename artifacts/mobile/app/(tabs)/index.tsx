@@ -10,7 +10,7 @@ import {
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "@/context/AppContext";
-import { EXERCISES } from "@/types/exercise";
+import { EXERCISES, EXERCISE_GROUPS } from "@/types/exercise";
 import { ExerciseCard } from "@/components/ExerciseCard";
 
 const COLORS = {
@@ -21,22 +21,15 @@ const COLORS = {
   textMuted: "#94a3b8",
   textDim: "#64748b",
   tint: "#10b981",
-  blue: "#3b82f6",
 };
 
 function formatDisplayDate(dateStr: string): string {
   const today = new Date();
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-
   if (dateStr === todayStr) return "Today";
-
   const d = new Date(dateStr + "T00:00:00");
-  const day = d.getDate();
-  const months = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-  ];
-  return `${day} ${months[d.getMonth()]}`;
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${d.getDate()} ${months[d.getMonth()]}`;
 }
 
 export default function HomeScreen() {
@@ -47,7 +40,7 @@ export default function HomeScreen() {
   const topPadding = Platform.OS === "web" ? 67 : insets.top;
   const bottomPadding = Platform.OS === "web" ? 34 : 0;
 
-  const totalToday = totals.pushups + totals.planks + totals.squats;
+  const totalToday = EXERCISES.reduce((sum, e) => sum + (totals[e.type] ?? 0), 0);
 
   return (
     <View style={[styles.container, { paddingTop: topPadding }]}>
@@ -65,32 +58,34 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.summaryBanner}>
-          <Text style={styles.summaryLabel}>Today's total</Text>
+          <Text style={styles.summaryLabel}>Total today</Text>
           <Text style={styles.summaryValue}>{totalToday}</Text>
-          <Text style={styles.summaryUnit}>actions</Text>
+          <Text style={styles.summaryUnit}>reps / sec</Text>
         </View>
 
-        {EXERCISES.map((exercise) => {
-          const total = totals[exercise.type];
-          const yesterday = yesterdayTotals[exercise.type];
-
-          return (
-            <ExerciseCard
-              key={exercise.type}
-              exercise={exercise}
-              total={total}
-              yesterdayTotal={yesterday}
-              onInfoPress={() => {
-                router.push({
-                  pathname: "/detail",
-                  params: { type: exercise.type },
-                });
-              }}
-            />
-          );
-        })}
+        {EXERCISE_GROUPS.map((group) => (
+          <View key={group.key} style={styles.group}>
+            <View style={styles.groupHeaderRow}>
+              <View style={[styles.groupAccent, { backgroundColor: group.color }]} />
+              <Text style={styles.groupLabel}>{group.label}</Text>
+            </View>
+            {group.exercises.map((exercise) => (
+              <ExerciseCard
+                key={exercise.type}
+                exercise={exercise}
+                total={totals[exercise.type] ?? 0}
+                yesterdayTotal={yesterdayTotals[exercise.type] ?? 0}
+                onInfoPress={() => {
+                  router.push({
+                    pathname: "/detail",
+                    params: { type: exercise.type },
+                  });
+                }}
+              />
+            ))}
+          </View>
+        ))}
       </ScrollView>
-
     </View>
   );
 }
@@ -128,7 +123,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     marginHorizontal: 16,
-    marginBottom: 12,
+    marginBottom: 8,
     backgroundColor: "#0f172a",
     borderRadius: 12,
     padding: 14,
@@ -148,5 +143,27 @@ const styles = StyleSheet.create({
   summaryUnit: {
     color: "#64748b",
     fontSize: 13,
+  },
+  group: {
+    marginBottom: 4,
+  },
+  groupHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  groupAccent: {
+    width: 3,
+    height: 14,
+    borderRadius: 2,
+  },
+  groupLabel: {
+    color: "#94a3b8",
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1.5,
   },
 });

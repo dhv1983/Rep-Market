@@ -121,7 +121,7 @@ export function ExerciseCard({ exercise, total, yesterdayTotal, onInfoPress }: P
       {expanded && (
         <View style={styles.expandedContent}>
           <View style={styles.divider} />
-          {exercise.type === "planks" ? (
+          {exercise.inputType === "stopwatch" ? (
             <StopwatchInput onSave={handleSave} color={exercise.color} />
           ) : (
             <SliderInput
