@@ -3,6 +3,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
@@ -20,6 +21,8 @@ export function StopwatchInput({ onSave, color }: Props) {
   const [elapsed, setElapsed] = useState(0);
   const [running, setRunning] = useState(false);
   const [saved, setSaved] = useState<boolean>(false);
+  const [manualInput, setManualInput] = useState("");
+  const [manualSaved, setManualSaved] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startTimeRef = useRef<number>(0);
   const accumulatedRef = useRef<number>(0);
@@ -53,6 +56,18 @@ export function StopwatchInput({ onSave, color }: Props) {
       setSaved(false);
     }, 400);
   }, [running, elapsed, pause, onSave]);
+
+  const handleManualSave = useCallback(async () => {
+    const num = parseInt(manualInput, 10);
+    if (isNaN(num) || num <= 0) return;
+    setManualSaved(true);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    await onSave(num);
+    setTimeout(() => {
+      setManualInput("");
+      setManualSaved(false);
+    }, 400);
+  }, [manualInput, onSave]);
 
   useEffect(() => {
     return () => {
@@ -116,6 +131,40 @@ export function StopwatchInput({ onSave, color }: Props) {
           <Text style={styles.resetText}>Reset</Text>
         </Pressable>
       )}
+
+      <View style={styles.divider}>
+        <View style={styles.dividerLine} />
+        <Text style={styles.dividerText}>or enter manually</Text>
+        <View style={styles.dividerLine} />
+      </View>
+
+      <View style={styles.manualRow}>
+        <TextInput
+          style={styles.manualInput}
+          value={manualInput}
+          onChangeText={setManualInput}
+          placeholder="Seconds"
+          placeholderTextColor={C.textDim}
+          keyboardType="number-pad"
+          returnKeyType="done"
+          onSubmitEditing={handleManualSave}
+        />
+        <Pressable
+          style={({ pressed }) => [
+            styles.manualSaveBtn,
+            {
+              backgroundColor: manualInput.length > 0 ? color : C.border,
+              opacity: pressed ? 0.7 : 1,
+            },
+          ]}
+          onPress={handleManualSave}
+          disabled={manualInput.length === 0}
+        >
+          <Text style={styles.manualSaveBtnText}>
+            {manualSaved ? "Saved!" : "Save"}
+          </Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -175,5 +224,49 @@ const styles = StyleSheet.create({
     color: C.textDim,
     fontSize: 13,
     textDecorationLine: "underline",
+  },
+  divider: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "stretch",
+    gap: 8,
+    marginTop: 2,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: C.border,
+  },
+  dividerText: {
+    color: C.textDim,
+    fontSize: 11,
+    letterSpacing: 0.5,
+  },
+  manualRow: {
+    flexDirection: "row",
+    gap: 8,
+    alignSelf: "stretch",
+  },
+  manualInput: {
+    flex: 1,
+    backgroundColor: C.surface,
+    color: C.text,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 15,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  manualSaveBtn: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 10,
+    justifyContent: "center",
+  },
+  manualSaveBtnText: {
+    color: "#fff",
+    fontWeight: "700",
+    fontSize: 14,
   },
 });
