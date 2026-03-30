@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Modal,
   Platform,
@@ -9,14 +9,15 @@ import {
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import Colors from "@/constants/colors";
+import { getActivityForDates } from "@/storage/db";
 
 const C = Colors.dark;
 
-const MONTHS_ES = [
+const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
-const DAYS_ES = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
 function formatYMD(year: number, month: number, day: number): string {
   return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
@@ -25,6 +26,13 @@ function formatYMD(year: number, month: number, day: number): string {
 function getTodayYMD(): string {
   const now = new Date();
   return formatYMD(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+function heatmapOpacity(value: number): number {
+  if (value <= 0) return 0;
+  if (value < 15) return 0.35;
+  if (value < 40) return 0.65;
+  return 1;
 }
 
 interface Props {
@@ -38,8 +46,24 @@ export function CalendarModal({ visible, selectedDate, onClose, onSelectDate }: 
   const parsed = selectedDate.split("-");
   const [viewYear, setViewYear] = useState(parseInt(parsed[0]));
   const [viewMonth, setViewMonth] = useState(parseInt(parsed[1]) - 1);
+  const [activityMap, setActivityMap] = useState<Record<string, number>>({});
 
   const today = getTodayYMD();
+  const todayDate = new Date(today + "T00:00:00");
+
+  const isCurrentOrFutureMonth =
+    viewYear > todayDate.getFullYear() ||
+    (viewYear === todayDate.getFullYear() && viewMonth >= todayDate.getMonth());
+
+  useEffect(() => {
+    if (!visible) return;
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const dates: string[] = [];
+    for (let d = 1; d <= daysInMonth; d++) {
+      dates.push(formatYMD(viewYear, viewMonth, d));
+    }
+    getActivityForDates(dates).then(setActivityMap);
+  }, [visible, viewYear, viewMonth]);
 
   const firstDay = new Date(viewYear, viewMonth, 1).getDay();
   const startOffset = (firstDay + 6) % 7;
@@ -55,6 +79,7 @@ export function CalendarModal({ visible, selectedDate, onClose, onSelectDate }: 
   }
 
   function nextMonth() {
+    if (isCurrentOrFutureMonth) return;
     if (viewMonth === 11) {
       setViewMonth(0);
       setViewYear(viewYear + 1);
@@ -81,15 +106,24 @@ export function CalendarModal({ visible, selectedDate, onClose, onSelectDate }: 
               <Feather name="chevron-left" size={20} color={C.text} />
             </Pressable>
             <Text style={styles.monthTitle}>
-              {MONTHS_ES[viewMonth]} {viewYear}
+              {MONTHS[viewMonth]} {viewYear}
             </Text>
-            <Pressable onPress={nextMonth} style={styles.navBtn} hitSlop={12}>
-              <Feather name="chevron-right" size={20} color={C.text} />
+            <Pressable
+              onPress={nextMonth}
+              style={[styles.navBtn, isCurrentOrFutureMonth && styles.navBtnDisabled]}
+              hitSlop={12}
+              disabled={isCurrentOrFutureMonth}
+            >
+              <Feather
+                name="chevron-right"
+                size={20}
+                color={isCurrentOrFutureMonth ? C.textDim : C.text}
+              />
             </Pressable>
           </View>
 
           <View style={styles.dayLabels}>
-            {DAYS_ES.map((d) => (
+            {DAYS.map((d) => (
               <Text key={d} style={styles.dayLabel}>{d}</Text>
             ))}
           </View>
@@ -104,6 +138,9 @@ export function CalendarModal({ visible, selectedDate, onClose, onSelectDate }: 
                 const dateStr = formatYMD(viewYear, viewMonth, day);
                 const isSelected = dateStr === selectedDate;
                 const isToday = dateStr === today;
+                const isFuture = dateStr > today;
+                const activity = activityMap[dateStr] ?? 0;
+                const opacity = heatmapOpacity(activity);
 
                 return (
                   <Pressable
@@ -112,17 +149,29 @@ export function CalendarModal({ visible, selectedDate, onClose, onSelectDate }: 
                       styles.cell,
                       isSelected && styles.cellSelected,
                       !isSelected && isToday && styles.cellToday,
+                      isFuture && styles.cellFuture,
                     ]}
                     onPress={() => {
+                      if (isFuture) return;
                       onSelectDate(dateStr);
                       onClose();
                     }}
+                    disabled={isFuture}
                   >
+                    {!isSelected && opacity > 0 && (
+                      <View
+                        style={[
+                          styles.heatDot,
+                          { opacity, backgroundColor: "#10b981" },
+                        ]}
+                      />
+                    )}
                     <Text
                       style={[
                         styles.dayText,
                         isSelected && styles.dayTextSelected,
                         !isSelected && isToday && styles.dayTextToday,
+                        isFuture && styles.dayTextFuture,
                       ]}
                     >
                       {day}
@@ -164,6 +213,9 @@ const styles = StyleSheet.create({
   navBtn: {
     padding: 6,
   },
+  navBtnDisabled: {
+    opacity: 0.3,
+  },
   monthTitle: {
     color: C.text,
     fontSize: 16,
@@ -199,6 +251,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.blue,
   },
+  cellFuture: {
+    opacity: 0.25,
+  },
+  heatDot: {
+    position: "absolute",
+    bottom: 5,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+  },
   dayText: {
     color: C.text,
     fontSize: 14,
@@ -210,5 +272,8 @@ const styles = StyleSheet.create({
   dayTextToday: {
     color: C.blue,
     fontWeight: "600",
+  },
+  dayTextFuture: {
+    color: C.textDim,
   },
 });

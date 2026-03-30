@@ -80,6 +80,19 @@ export async function getDailyTotal(
     .reduce((sum, r) => sum + r.value, 0);
 }
 
+export async function getActivityForDates(
+  dates: string[]
+): Promise<Record<string, number>> {
+  const records = await getAllRecords();
+  const result: Record<string, number> = {};
+  for (const date of dates) {
+    result[date] = records
+      .filter((r) => r.date === date)
+      .reduce((sum, r) => sum + r.value, 0);
+  }
+  return result;
+}
+
 export async function deleteRecord(id: string): Promise<void> {
   const records = await getAllRecords();
   const filtered = records.filter((r) => r.id !== id);
