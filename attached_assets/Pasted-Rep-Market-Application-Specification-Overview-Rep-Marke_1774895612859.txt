@@ -1,0 +1,115 @@
+Rep Market - Application Specification
+Overview
+Rep Market is a minimalist exercise tracker designed for athletes who train regularly. It allows users to record, visualize, and analyze performance across three core exercises with an interface optimized for fast data entry.
+Core Features
+1. Exercise List (Summary View)
+
+Compact display for each exercise showing:
+
+Exercise name (Push ups, Planks, Squats)
+Today's total (number + unit: reps/seconds)
+Percentage change vs. yesterday (green if positive, red if negative)
+Information icon to access detailed view
+Expandable arrow for loading options
+
+
+Persistent data stored in browser's IndexedDB
+Dark interface (slate-950 background) with high contrast
+Mobile-optimized and fully responsive
+
+2. Exercise Detail View
+
+Bar chart displaying the last 7 days with interactive hover states
+Entry list showing all records for the selected date
+
+Each entry displays value and exact time of registration
+
+
+Back navigation to return to the main list
+Dynamic data that updates based on the calendar-selected date
+
+3. Quick Loading with Slider
+Available for Push ups and Squats:
+
+Interactive slider (0-100) featuring:
+
+Real-time value display in large font
+Visual gradient showing progress (emerald green)
+"Save X" button to confirm the entry
+
+
+Quick increment buttons: +1, +5, +10 for predefined increments
+Manual input field as an alternative for arbitrary numbers
+Stopwatch for Planks:
+
+"▶ Start" / "⏸ Pause" button
+MM:SS display in large font
+"✓" button to save elapsed seconds
+
+
+
+4. Calendar
+
+Modal with month navigation (previous/next month buttons)
+Day grid for the current month
+
+Selected date highlighted in green (emerald-600)
+Today highlighted in blue (blue-600/30 with border)
+All dates are clickable to switch context
+
+
+Dynamic data update - all totals, charts, and lists refresh based on selected date
+Accessible via 📅 button in the header
+
+Data Structure
+Each exercise record contains:
+{
+  exercise_type: "pushups" | "planks" | "squats",
+  value: number (reps or seconds),
+  date: "YYYY-MM-DD",
+  timestamp: milliseconds (for time-based ordering)
+}
+User Flow
+
+Open app → See compact list of 3 exercises with today's totals
+Expand exercise → Access slider/quick buttons/stopwatch
+Log data → Use slider or buttons; value auto-adds to daily total
+View history → Tap info icon (ℹ️) to see detail view with 7-day chart
+Change date → Use calendar (📅) to view/log data from other days
+
+Technical Requirements
+
+Storage: IndexedDB (client-side, no server required)
+Performance: All calculations client-side, zero latency
+UI Framework: Tailwind CSS compatible, dark theme
+Localization: Spanish (ES-ES) interface
+Units:
+
+Push ups: reps
+Planks: seconds
+Squats: reps
+
+
+
+Calculations & State Management
+
+Daily total: Sum of all values where date === selected date
+Percentage change: (today - yesterday) / yesterday * 100
+7-day average: Sum of last 7 days / 7
+Chart visualization: Bar heights proportional to daily totals
+
+Key Interactions
+
+Slider interaction: Drag to set value, visual feedback with gradient
+Quick buttons: Tap once to instantly add fixed increment
+Chart hover: Show tooltip with exact value
+Calendar selection: Clicking a date switches entire app context
+Expandable sections: Tap arrow to show/hide load options (smooth animation)
+
+Visual Hierarchy
+
+Header: App title + calendar button
+Main content: 3 exercise cards (expandable)
+Expanded state: Slider + buttons + input field
+Detail view: Back button + title + 7-day chart + entry list
+Calendar modal: Month/year + day grid + navigation arrows
