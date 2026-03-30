@@ -23,6 +23,7 @@ export interface ExerciseMeta {
   unit: string;
   unitLabel: string;
   icon: string;
+  emoji: string;
   color: string;
   inputType: "reps" | "stopwatch";
 }
@@ -46,6 +47,7 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         unit: "reps",
         unitLabel: "reps",
         icon: "activity",
+        emoji: "💪",
         color: "#10b981",
         inputType: "reps",
       },
@@ -55,6 +57,7 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         unit: "reps",
         unitLabel: "reps",
         icon: "trending-up",
+        emoji: "🏋️",
         color: "#06b6d4",
         inputType: "reps",
       },
@@ -64,6 +67,7 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         unit: "reps",
         unitLabel: "reps",
         icon: "arrow-up",
+        emoji: "🤸",
         color: "#8b5cf6",
         inputType: "reps",
       },
@@ -80,6 +84,7 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         unit: "reps",
         unitLabel: "reps",
         icon: "zap",
+        emoji: "🦵",
         color: "#f59e0b",
         inputType: "reps",
       },
@@ -89,6 +94,7 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         unit: "reps",
         unitLabel: "reps",
         icon: "layers",
+        emoji: "🍑",
         color: "#f97316",
         inputType: "reps",
       },
@@ -98,6 +104,7 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         unit: "reps",
         unitLabel: "reps",
         icon: "chevrons-right",
+        emoji: "🚶",
         color: "#eab308",
         inputType: "reps",
       },
@@ -114,6 +121,7 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         unit: "seconds",
         unitLabel: "sec",
         icon: "clock",
+        emoji: "⏱️",
         color: "#3b82f6",
         inputType: "stopwatch",
       },
@@ -123,6 +131,7 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         unit: "reps",
         unitLabel: "reps",
         icon: "arrow-up-circle",
+        emoji: "🦿",
         color: "#6366f1",
         inputType: "reps",
       },
@@ -132,6 +141,7 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         unit: "reps",
         unitLabel: "reps",
         icon: "crosshair",
+        emoji: "🐛",
         color: "#ec4899",
         inputType: "reps",
       },

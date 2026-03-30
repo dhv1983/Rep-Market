@@ -261,7 +261,7 @@ export default function DetailScreen() {
           <View
             style={[styles.iconCircle, { backgroundColor: `${exercise.color}20` }]}
           >
-            <Feather name={exercise.icon as any} size={16} color={exercise.color} />
+            <Text style={styles.emojiIcon}>{exercise.emoji}</Text>
           </View>
           <Text style={styles.headerTitle}>{exercise.label}</Text>
         </View>
@@ -380,6 +380,9 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
+  },
+  emojiIcon: {
+    fontSize: 16,
   },
   headerTitle: {
     color: COLORS.text,

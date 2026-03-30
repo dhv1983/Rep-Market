@@ -66,11 +66,7 @@ export function ExerciseCard({ exercise, total, yesterdayTotal, onInfoPress }: P
           <View
             style={[styles.iconCircle, { backgroundColor: `${exercise.color}20` }]}
           >
-            <Feather
-              name={exercise.icon as any}
-              size={18}
-              color={exercise.color}
-            />
+            <Text style={styles.emojiIcon}>{exercise.emoji}</Text>
           </View>
           <View>
             <Text style={styles.exerciseName}>{exercise.label}</Text>
@@ -164,6 +160,9 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
+  },
+  emojiIcon: {
+    fontSize: 20,
   },
   exerciseName: {
     color: COLORS.textMuted,
