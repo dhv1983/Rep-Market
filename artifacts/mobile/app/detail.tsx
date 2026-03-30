@@ -241,11 +241,8 @@ export default function DetailScreen() {
 
   const totalForDate = entries.reduce((sum, e) => sum + e.value, 0);
   const days = getLast7Days(selectedDate);
-  const avg = days.length > 0
-    ? Math.round(
-        days.reduce((sum, d) => sum + (chartData[d] || 0), 0) / days.length
-      )
-    : 0;
+  const sevenDaySum = days.reduce((sum, d) => sum + (chartData[d] || 0), 0);
+  const avg = days.length > 0 ? Math.round(sevenDaySum / days.length) : 0;
 
   const topPadding = Platform.OS === "web" ? 67 : insets.top;
   const bottomPadding = Platform.OS === "web" ? 34 : 0;
@@ -291,6 +288,14 @@ export default function DetailScreen() {
               {avg}
             </Text>
             <Text style={styles.statUnit}>{exercise.unitLabel}/day</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statBox}>
+            <Text style={styles.statLabel}>7-DAY SUM</Text>
+            <Text style={[styles.statValue, { color: exercise.color }]}>
+              {sevenDaySum}
+            </Text>
+            <Text style={styles.statUnit}>{exercise.unitLabel}</Text>
           </View>
         </View>
 
@@ -411,7 +416,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   statValue: {
-    fontSize: 32,
+    fontSize: 26,
     fontWeight: "800",
     fontVariant: ["tabular-nums"],
   },
