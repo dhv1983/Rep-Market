@@ -127,6 +127,19 @@ export function ExerciseCard({ exercise, total, yesterdayTotal, onInfoPress }: P
       {infoVisible && (
         <View style={[styles.infoPanel, { borderLeftColor: exercise.color }]}>
           <Text style={styles.infoText}>{exercise.description}</Text>
+          <View style={styles.muscleRow}>
+            <Text style={styles.muscleLabel}>Muscle target:</Text>
+            <View style={styles.muscleTags}>
+              {exercise.muscles.map((m) => (
+                <View
+                  key={m}
+                  style={[styles.muscleTag, { backgroundColor: `${exercise.color}20`, borderColor: `${exercise.color}40` }]}
+                >
+                  <Text style={[styles.muscleTagText, { color: exercise.color }]}>{m}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
         </View>
       )}
 
@@ -206,6 +219,33 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     fontSize: 13,
     lineHeight: 18,
+    marginBottom: 10,
+  },
+  muscleRow: {
+    gap: 6,
+  },
+  muscleLabel: {
+    color: COLORS.textDim,
+    fontSize: 11,
+    fontWeight: "600",
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
+  },
+  muscleTags: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 2,
+  },
+  muscleTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  muscleTagText: {
+    fontSize: 12,
+    fontWeight: "600",
   },
   exerciseName: {
     color: COLORS.textMuted,
