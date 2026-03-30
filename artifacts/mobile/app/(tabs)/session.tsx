@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -30,9 +31,16 @@ const C = {
   accentBorder: "rgba(16,185,129,0.25)",
   danger: "#ef4444",
   warn: "#f59e0b",
+  snooze: "#6366f1",
+  snoozeDim: "rgba(99,102,241,0.12)",
+  snoozeBorder: "rgba(99,102,241,0.3)",
 };
 
+const SNOOZE_KEY = "repmarket_snooze";
+const SNOOZE_DURATION = 60 * 60 * 1000;
+
 type Phase = "idle" | "active" | "logging";
+type SnoozeMap = Record<string, number>;
 
 function formatElapsed(seconds: number): string {
   const m = Math.floor(seconds / 60).toString().padStart(2, "0");
@@ -40,18 +48,55 @@ function formatElapsed(seconds: number): string {
   return `${m}:${s}`;
 }
 
+function formatRemaining(expiryTs: number): string {
+  const ms = expiryTs - Date.now();
+  if (ms <= 0) return "";
+  const totalMin = Math.ceil(ms / 60000);
+  if (totalMin >= 60) return "~1h left";
+  return `${totalMin}m left`;
+}
+
 function todayString(): string {
   return new Date().toISOString().split("T")[0];
 }
 
-async function buildSmartSession(
-  totals: Record<string, number>
-): Promise<ExerciseMeta[]> {
+async function loadSnoozes(): Promise<SnoozeMap> {
+  try {
+    const raw = await AsyncStorage.getItem(SNOOZE_KEY);
+    if (!raw) return {};
+    const parsed: SnoozeMap = JSON.parse(raw);
+    const now = Date.now();
+    const active: SnoozeMap = {};
+    for (const [type, expiry] of Object.entries(parsed)) {
+      if (expiry > now) active[type] = expiry;
+    }
+    return active;
+  } catch {
+    return {};
+  }
+}
+
+async function saveSnooze(type: string, expiry: number): Promise<void> {
+  const existing = await loadSnoozes();
+  existing[type] = expiry;
+  await AsyncStorage.setItem(SNOOZE_KEY, JSON.stringify(existing));
+}
+
+async function removeSnooze(type: string): Promise<void> {
+  const existing = await loadSnoozes();
+  delete existing[type];
+  await AsyncStorage.setItem(SNOOZE_KEY, JSON.stringify(existing));
+}
+
+function buildSmartSession(
+  totals: Record<string, number>,
+  snoozes: SnoozeMap
+): ExerciseMeta[] {
   return EXERCISE_GROUPS.map((group) => {
-    return group.exercises.reduce((lowest, ex) => {
-      const aTotal = totals[ex.type] ?? 0;
-      const bTotal = totals[lowest.type] ?? 0;
-      return aTotal < bTotal ? ex : lowest;
+    const available = group.exercises.filter((e) => !snoozes[e.type]);
+    const pool = available.length > 0 ? available : group.exercises;
+    return pool.reduce((lowest, ex) => {
+      return (totals[ex.type] ?? 0) < (totals[lowest.type] ?? 0) ? ex : lowest;
     });
   });
 }
@@ -65,6 +110,7 @@ export default function SessionScreen() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [exercises, setExercises] = useState<ExerciseMeta[]>([]);
   const [todayTotals, setTodayTotals] = useState<Record<string, number>>({});
+  const [snoozes, setSnoozes] = useState<SnoozeMap>({});
   const [loading, setLoading] = useState(true);
   const [elapsed, setElapsed] = useState(0);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -73,11 +119,13 @@ export default function SessionScreen() {
 
   const loadAndSelect = useCallback(async () => {
     setLoading(true);
-    const allTypes = EXERCISES.map((e) => e.type);
-    const totals = await getTodayTotalsForTypes(allTypes, todayString());
-    setTodayTotals(totals);
-    const selected = await buildSmartSession(totals);
-    setExercises(selected);
+    const [allTotals, activeSnoozes] = await Promise.all([
+      getTodayTotalsForTypes(EXERCISES.map((e) => e.type), todayString()),
+      loadSnoozes(),
+    ]);
+    setTodayTotals(allTotals);
+    setSnoozes(activeSnoozes);
+    setExercises(buildSmartSession(allTotals, activeSnoozes));
     setLoading(false);
   }, []);
 
@@ -94,6 +142,19 @@ export default function SessionScreen() {
     }
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [phase]);
+
+  const handleSnooze = useCallback(async (ex: ExerciseMeta) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const expiry = Date.now() + SNOOZE_DURATION;
+    await saveSnooze(ex.type, expiry);
+    await loadAndSelect();
+  }, [loadAndSelect]);
+
+  const handleUnsnooze = useCallback(async (ex: ExerciseMeta) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    await removeSnooze(ex.type);
+    await loadAndSelect();
+  }, [loadAndSelect]);
 
   const handleStart = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -154,15 +215,15 @@ export default function SessionScreen() {
         showsVerticalScrollIndicator={false}
       >
         {saved ? (
-          <View style={styles.savedBanner}>
+          <View style={styles.banner}>
             <Feather name="check-circle" size={32} color={C.accent} />
             <Text style={styles.savedText}>Session saved!</Text>
-            <Text style={styles.savedSub}>Recalculating next session…</Text>
+            <Text style={styles.bannerSub}>Recalculating next session…</Text>
           </View>
         ) : loading ? (
-          <View style={styles.savedBanner}>
+          <View style={styles.banner}>
             <ActivityIndicator color={C.accent} />
-            <Text style={styles.savedSub}>Analyzing today's activity…</Text>
+            <Text style={styles.bannerSub}>Analyzing today's activity…</Text>
           </View>
         ) : (
           <>
@@ -174,37 +235,51 @@ export default function SessionScreen() {
                   ...group.exercises.map((e) => todayTotals[e.type] ?? 0)
                 );
                 const isBehind = todayTotal < groupMax;
+                const isSnoozed = !!snoozes[ex.type];
+                const groupHasAlternatives = group.exercises.length > 1;
+                const canSnooze = groupHasAlternatives && !isSnoozed && phase === "idle";
 
                 return (
                   <View
                     key={ex.type}
                     style={[
                       styles.exCard,
+                      isSnoozed && styles.exCardSnoozed,
                       phase === "active" && styles.exCardActive,
                     ]}
                   >
                     <View style={styles.exLeft}>
                       <View style={[styles.exIconCircle, { backgroundColor: `${ex.color}20` }]}>
-                        <Text style={styles.exEmoji}>{ex.emoji}</Text>
+                        <Text style={[styles.exEmoji, isSnoozed && { opacity: 0.45 }]}>
+                          {ex.emoji}
+                        </Text>
                       </View>
-                      <View>
+                      <View style={{ flex: 1 }}>
                         <View style={styles.exTopRow}>
-                          <Text style={[styles.groupTag, { color: group.color }]}>
+                          <Text style={[styles.groupTag, { color: isSnoozed ? C.dim : group.color }]}>
                             {group.label}
                           </Text>
-                          {isBehind && phase === "idle" && (
+                          {isSnoozed ? (
+                            <View style={styles.snoozeBadge}>
+                              <Feather name="moon" size={9} color={C.snooze} />
+                              <Text style={styles.snoozeText}>
+                                SNOOZED · {formatRemaining(snoozes[ex.type])}
+                              </Text>
+                            </View>
+                          ) : isBehind ? (
                             <View style={styles.behindBadge}>
                               <Feather name="trending-up" size={9} color={C.warn} />
                               <Text style={styles.behindText}>NEEDS WORK</Text>
                             </View>
-                          )}
-                          {!isBehind && todayTotal === 0 && phase === "idle" && (
+                          ) : todayTotal === 0 ? (
                             <View style={styles.zeroBadge}>
                               <Text style={styles.zeroText}>NOT DONE TODAY</Text>
                             </View>
-                          )}
+                          ) : null}
                         </View>
-                        <Text style={styles.exName}>{ex.label}</Text>
+                        <Text style={[styles.exName, isSnoozed && { color: C.dim }]}>
+                          {ex.label}
+                        </Text>
                         <Text style={styles.exUnit}>
                           {todayTotal > 0
                             ? `${todayTotal} ${ex.unitLabel} today`
@@ -212,6 +287,27 @@ export default function SessionScreen() {
                         </Text>
                       </View>
                     </View>
+
+                    {phase === "idle" && (
+                      isSnoozed ? (
+                        <Pressable
+                          onPress={() => handleUnsnooze(ex)}
+                          hitSlop={10}
+                          style={({ pressed }) => [styles.snoozeBtn, styles.snoozeBtnActive, { opacity: pressed ? 0.6 : 1 }]}
+                        >
+                          <Feather name="x" size={13} color={C.snooze} />
+                        </Pressable>
+                      ) : canSnooze ? (
+                        <Pressable
+                          onPress={() => handleSnooze(ex)}
+                          hitSlop={10}
+                          style={({ pressed }) => [styles.snoozeBtn, { opacity: pressed ? 0.6 : 1 }]}
+                        >
+                          <Feather name="moon" size={14} color={C.dim} />
+                        </Pressable>
+                      ) : null
+                    )}
+
                     {phase === "active" && (
                       <View style={[styles.activeDot, { backgroundColor: ex.color }]} />
                     )}
@@ -224,7 +320,8 @@ export default function SessionScreen() {
               <View style={styles.balanceNote}>
                 <Feather name="bar-chart-2" size={13} color={C.dim} />
                 <Text style={styles.balanceText}>
-                  The least-done exercise from each group is auto-selected to keep your training balanced.
+                  The least-done exercise from each group is auto-selected. Tap{" "}
+                  <Feather name="moon" size={11} color={C.dim} /> to snooze one for 1 hour.
                 </Text>
               </View>
             )}
@@ -356,6 +453,11 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   exCardActive: { borderColor: "rgba(16,185,129,0.3)" },
+  exCardSnoozed: {
+    borderColor: C.snoozeBorder,
+    backgroundColor: C.snoozeDim,
+    opacity: 0.75,
+  },
   exLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
   exIconCircle: {
     width: 44,
@@ -367,6 +469,18 @@ const styles = StyleSheet.create({
   exEmoji: { fontSize: 22 },
   exTopRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 1 },
   groupTag: { fontSize: 10, fontWeight: "700", letterSpacing: 1 },
+  snoozeBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    backgroundColor: C.snoozeDim,
+    borderWidth: 1,
+    borderColor: C.snoozeBorder,
+    borderRadius: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  snoozeText: { color: C.snooze, fontSize: 8, fontWeight: "700", letterSpacing: 0.5 },
   behindBadge: {
     flexDirection: "row",
     alignItems: "center",
@@ -391,6 +505,20 @@ const styles = StyleSheet.create({
   exName: { color: C.text, fontSize: 15, fontWeight: "700" },
   exUnit: { color: C.dim, fontSize: 12, marginTop: 2 },
   activeDot: { width: 8, height: 8, borderRadius: 4 },
+  snoozeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: C.elevated,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 8,
+  },
+  snoozeBtnActive: {
+    backgroundColor: C.snoozeDim,
+    borderWidth: 1,
+    borderColor: C.snoozeBorder,
+  },
   balanceNote: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -481,12 +609,12 @@ const styles = StyleSheet.create({
   },
   saveBtnDisabled: { opacity: 0.4 },
   btnText: { color: "#fff", fontSize: 16, fontWeight: "700" },
-  savedBanner: {
+  banner: {
     alignItems: "center",
     justifyContent: "center",
     gap: 12,
     paddingVertical: 80,
   },
   savedText: { color: C.text, fontSize: 20, fontWeight: "700" },
-  savedSub: { color: C.dim, fontSize: 13 },
+  bannerSub: { color: C.dim, fontSize: 13 },
 });
