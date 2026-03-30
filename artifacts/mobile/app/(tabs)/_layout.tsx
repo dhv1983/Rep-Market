@@ -1,42 +1,107 @@
 import { BlurView } from "expo-blur";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
-import { Tabs } from "expo-router";
+import { Tabs, usePathname } from "expo-router";
 import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
 import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
 import React, { useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CalendarModal } from "@/components/CalendarModal";
 import { useApp } from "@/context/AppContext";
 
-function CalendarTabButton() {
-  const [visible, setVisible] = useState(false);
-  const { selectedDate, setSelectedDate } = useApp();
+const ACTIVE = "#10b981";
+const INACTIVE = "#64748b";
+const BAR_BG = "#0b1120";
+const BORDER = "#1e293b";
+
+type TabItem = {
+  name: string;
+  label: string;
+  icon: string;
+  sfIcon?: string;
+  isModal?: boolean;
+};
+
+const TABS: TabItem[] = [
+  { name: "index", label: "Today", icon: "home", sfIcon: "house" },
+  { name: "calendar-tab", label: "Calendar", icon: "calendar", sfIcon: "calendar", isModal: true },
+  { name: "profile", label: "Profile", icon: "user", sfIcon: "person" },
+];
+
+function CustomTabBar({ navigation, state }: { navigation: any; state: any }) {
+  const insets = useSafeAreaInsets();
   const isIOS = Platform.OS === "ios";
   const isWeb = Platform.OS === "web";
+  const pathname = usePathname();
+  const [calendarVisible, setCalendarVisible] = useState(false);
+  const { selectedDate, setSelectedDate } = useApp();
+
+  const activeRoute = state.routes[state.index]?.name ?? "index";
+
+  const barHeight = 58;
+  const bottomPad = isWeb ? 0 : insets.bottom;
 
   return (
     <>
-      <Pressable
-        onPress={() => setVisible(true)}
-        style={({ pressed }) => [styles.calTabBtn, { opacity: pressed ? 0.7 : 1 }]}
+      <View
+        style={[
+          styles.bar,
+          {
+            height: barHeight + bottomPad,
+            paddingBottom: bottomPad,
+          },
+        ]}
       >
-        {isIOS ? (
-          <SymbolView name="calendar" tintColor="#475569" size={24} />
-        ) : (
-          <Feather name="calendar" size={22} color="#475569" />
+        {isIOS && (
+          <BlurView intensity={80} tint="dark" style={StyleSheet.absoluteFill} />
         )}
-        <Text style={[styles.calTabLabel, isWeb && styles.calTabLabelWeb]}>
-          Calendar
-        </Text>
-      </Pressable>
+        <View style={[StyleSheet.absoluteFill, styles.barBg]} />
+
+        {TABS.map((tab) => {
+          const isActive = activeRoute === tab.name && !calendarVisible;
+          const isCalendar = tab.isModal;
+          const iconColor = isActive || (isCalendar && calendarVisible) ? ACTIVE : INACTIVE;
+          const labelColor = isActive || (isCalendar && calendarVisible) ? ACTIVE : INACTIVE;
+
+          return (
+            <Pressable
+              key={tab.name}
+              style={({ pressed }) => [styles.tabItem, { opacity: pressed ? 0.7 : 1 }]}
+              onPress={() => {
+                if (isCalendar) {
+                  setCalendarVisible(true);
+                } else {
+                  navigation.navigate(tab.name);
+                }
+              }}
+            >
+              {isIOS && tab.sfIcon ? (
+                <SymbolView name={tab.sfIcon} tintColor={iconColor} size={24} />
+              ) : (
+                <Feather name={tab.icon as any} size={22} color={iconColor} />
+              )}
+              <Text style={[styles.tabLabel, { color: labelColor }]}>
+                {tab.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
       <CalendarModal
-        visible={visible}
+        visible={calendarVisible}
         selectedDate={selectedDate}
-        onClose={() => setVisible(false)}
+        onClose={() => setCalendarVisible(false)}
         onSelectDate={(date) => {
           setSelectedDate(date);
-          setVisible(false);
+          setCalendarVisible(false);
         }}
       />
     </>
@@ -63,68 +128,14 @@ function NativeTabLayout() {
 }
 
 function ClassicTabLayout() {
-  const isIOS = Platform.OS === "ios";
-  const isWeb = Platform.OS === "web";
-
   return (
     <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: "#10b981",
-        tabBarInactiveTintColor: "#475569",
-        tabBarStyle: {
-          position: "absolute",
-          backgroundColor: isIOS ? "transparent" : "#0f172a",
-          borderTopWidth: isWeb ? 1 : 0,
-          borderTopColor: "#1e293b",
-          elevation: 0,
-          ...(isWeb ? { height: 84 } : {}),
-        },
-        tabBarBackground: () =>
-          isIOS ? (
-            <BlurView
-              intensity={100}
-              tint="dark"
-              style={StyleSheet.absoluteFill}
-            />
-          ) : isWeb ? (
-            <View
-              style={[StyleSheet.absoluteFill, { backgroundColor: "#0f172a" }]}
-            />
-          ) : null,
-      }}
+      tabBar={(props) => <CustomTabBar {...props} />}
+      screenOptions={{ headerShown: false }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: "Today",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="house" tintColor={color} size={24} />
-            ) : (
-              <Feather name="home" size={22} color={color} />
-            ),
-        }}
-      />
-      <Tabs.Screen
-        name="calendar-tab"
-        options={{
-          title: "Calendar",
-          tabBarButton: () => <CalendarTabButton />,
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: "Profile",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="person" tintColor={color} size={24} />
-            ) : (
-              <Feather name="user" size={22} color={color} />
-            ),
-        }}
-      />
+      <Tabs.Screen name="index" />
+      <Tabs.Screen name="calendar-tab" />
+      <Tabs.Screen name="profile" />
     </Tabs>
   );
 }
@@ -137,19 +148,27 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
-  calTabBtn: {
+  bar: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    paddingTop: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: BORDER,
+    overflow: "hidden",
+  },
+  barBg: {
+    backgroundColor: BAR_BG,
+  },
+  tabItem: {
     flex: 1,
     alignItems: "center",
-    justifyContent: "center",
-    gap: 3,
+    justifyContent: "flex-start",
     paddingTop: 6,
+    gap: 3,
   },
-  calTabLabel: {
+  tabLabel: {
     fontSize: 10,
-    color: "#475569",
     fontWeight: "500",
-  },
-  calTabLabelWeb: {
-    marginBottom: 16,
+    letterSpacing: 0.2,
   },
 });
