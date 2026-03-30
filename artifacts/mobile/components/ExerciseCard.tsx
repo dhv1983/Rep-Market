@@ -35,6 +35,7 @@ interface Props {
 export function ExerciseCard({ exercise, total, yesterdayTotal, onInfoPress }: Props) {
   const { logExercise } = useApp();
   const [expanded, setExpanded] = useState(false);
+  const [infoVisible, setInfoVisible] = useState(false);
 
   const pct =
     yesterdayTotal === 0
@@ -68,8 +69,17 @@ export function ExerciseCard({ exercise, total, yesterdayTotal, onInfoPress }: P
           >
             <Text style={styles.emojiIcon}>{exercise.emoji}</Text>
           </View>
-          <View>
-            <Text style={styles.exerciseName}>{exercise.label}</Text>
+          <View style={{ flex: 1 }}>
+            <View style={styles.nameLine}>
+              <Text style={styles.exerciseName}>{exercise.label}</Text>
+              <Pressable
+                onPress={() => setInfoVisible((v) => !v)}
+                hitSlop={8}
+                style={({ pressed }) => [styles.infoBtn, { opacity: pressed ? 0.6 : 1 }]}
+              >
+                <Text style={[styles.infoBtnText, infoVisible && { color: exercise.color }]}>ⓘ</Text>
+              </Pressable>
+            </View>
             <View style={styles.totalRow}>
               <Text style={[styles.totalValue, { color: exercise.color }]}>
                 {total}
@@ -113,6 +123,12 @@ export function ExerciseCard({ exercise, total, yesterdayTotal, onInfoPress }: P
           </Pressable>
         </View>
       </View>
+
+      {infoVisible && (
+        <View style={[styles.infoPanel, { borderLeftColor: exercise.color }]}>
+          <Text style={styles.infoText}>{exercise.description}</Text>
+        </View>
+      )}
 
       {expanded && (
         <View style={styles.expandedContent}>
@@ -163,6 +179,33 @@ const styles = StyleSheet.create({
   },
   emojiIcon: {
     fontSize: 20,
+  },
+  nameLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  infoBtn: {
+    paddingHorizontal: 2,
+  },
+  infoBtnText: {
+    fontSize: 13,
+    color: COLORS.textDim,
+    fontWeight: "500",
+  },
+  infoPanel: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: "rgba(255,255,255,0.04)",
+    borderRadius: 8,
+    borderLeftWidth: 3,
+  },
+  infoText: {
+    color: COLORS.textMuted,
+    fontSize: 13,
+    lineHeight: 18,
   },
   exerciseName: {
     color: COLORS.textMuted,
