@@ -80,6 +80,20 @@ export async function getDailyTotal(
     .reduce((sum, r) => sum + r.value, 0);
 }
 
+export async function getTodayTotalsForTypes(
+  types: ExerciseType[],
+  date: string
+): Promise<Record<string, number>> {
+  const records = await getAllRecords();
+  const result: Record<string, number> = {};
+  for (const type of types) {
+    result[type] = records
+      .filter((r) => r.exercise_type === type && r.date === date)
+      .reduce((sum, r) => sum + r.value, 0);
+  }
+  return result;
+}
+
 export async function getActivityForDates(
   dates: string[]
 ): Promise<Record<string, number>> {
