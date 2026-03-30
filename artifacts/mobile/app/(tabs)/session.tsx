@@ -143,6 +143,19 @@ export default function SessionScreen() {
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [phase]);
 
+  const handleShuffleExercise = useCallback((groupIndex: number) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const group = EXERCISE_GROUPS[groupIndex];
+    const current = exercises[groupIndex];
+    const notSnoozed = group.exercises.filter((e) => !snoozes[e.type] && e.type !== current.type);
+    const pool = notSnoozed.length > 0
+      ? notSnoozed
+      : group.exercises.filter((e) => e.type !== current.type);
+    if (pool.length === 0) return;
+    const next = pool[Math.floor(Math.random() * pool.length)];
+    setExercises((prev) => prev.map((e, idx) => (idx === groupIndex ? next : e)));
+  }, [exercises, snoozes]);
+
   const handleSnooze = useCallback(async (ex: ExerciseMeta) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const expiry = Date.now() + SNOOZE_DURATION;
@@ -238,6 +251,7 @@ export default function SessionScreen() {
                 const isSnoozed = !!snoozes[ex.type];
                 const groupHasAlternatives = group.exercises.length > 1;
                 const canSnooze = groupHasAlternatives && !isSnoozed && phase === "idle";
+                const canShuffle = groupHasAlternatives && !isSnoozed && phase === "idle";
 
                 return (
                   <View
@@ -293,19 +307,32 @@ export default function SessionScreen() {
                         <Pressable
                           onPress={() => handleUnsnooze(ex)}
                           hitSlop={10}
-                          style={({ pressed }) => [styles.snoozeBtn, styles.snoozeBtnActive, { opacity: pressed ? 0.6 : 1 }]}
+                          style={({ pressed }) => [styles.iconBtn, styles.snoozeBtnActive, { opacity: pressed ? 0.6 : 1 }]}
                         >
                           <Feather name="x" size={13} color={C.snooze} />
                         </Pressable>
-                      ) : canSnooze ? (
-                        <Pressable
-                          onPress={() => handleSnooze(ex)}
-                          hitSlop={10}
-                          style={({ pressed }) => [styles.snoozeBtn, { opacity: pressed ? 0.6 : 1 }]}
-                        >
-                          <Feather name="moon" size={14} color={C.dim} />
-                        </Pressable>
-                      ) : null
+                      ) : (
+                        <View style={styles.cardActions}>
+                          {canShuffle && (
+                            <Pressable
+                              onPress={() => handleShuffleExercise(i)}
+                              hitSlop={10}
+                              style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.6 : 1 }]}
+                            >
+                              <Feather name="refresh-cw" size={14} color={C.dim} />
+                            </Pressable>
+                          )}
+                          {canSnooze && (
+                            <Pressable
+                              onPress={() => handleSnooze(ex)}
+                              hitSlop={10}
+                              style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.6 : 1 }]}
+                            >
+                              <Feather name="moon" size={14} color={C.dim} />
+                            </Pressable>
+                          )}
+                        </View>
+                      )
                     )}
 
                     {phase === "active" && (
@@ -505,14 +532,19 @@ const styles = StyleSheet.create({
   exName: { color: C.text, fontSize: 15, fontWeight: "700" },
   exUnit: { color: C.dim, fontSize: 12, marginTop: 2 },
   activeDot: { width: 8, height: 8, borderRadius: 4 },
-  snoozeBtn: {
+  cardActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginLeft: 8,
+  },
+  iconBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
     backgroundColor: C.elevated,
     alignItems: "center",
     justifyContent: "center",
-    marginLeft: 8,
   },
   snoozeBtnActive: {
     backgroundColor: C.snoozeDim,
