@@ -8,6 +8,8 @@ import React, {
 import { ExerciseType } from "@/types/exercise";
 import {
   addRecord,
+  deleteRecord,
+  updateRecord,
   getDailyTotal,
   getDailyTotals,
   getRecordsByExerciseAndDate,
@@ -59,6 +61,8 @@ interface AppContextValue {
   logExercise: (type: ExerciseType, value: number) => Promise<void>;
   get7DayTotals: (type: ExerciseType) => Promise<Record<string, number>>;
   getEntriesForDate: (type: ExerciseType, date: string) => Promise<Array<{ id: string; value: number; timestamp: number }>>;
+  removeEntry: (id: string) => Promise<void>;
+  editEntry: (id: string, newValue: number) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -115,6 +119,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const removeEntry = useCallback(
+    async (id: string) => {
+      await deleteRecord(id);
+      await refreshTotals();
+    },
+    [refreshTotals]
+  );
+
+  const editEntry = useCallback(
+    async (id: string, newValue: number) => {
+      await updateRecord(id, newValue);
+      await refreshTotals();
+    },
+    [refreshTotals]
+  );
+
   return (
     <AppContext.Provider
       value={{
@@ -126,6 +146,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         logExercise,
         get7DayTotals,
         getEntriesForDate,
+        removeEntry,
+        editEntry,
       }}
     >
       {children}

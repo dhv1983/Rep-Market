@@ -85,3 +85,11 @@ export async function deleteRecord(id: string): Promise<void> {
   const filtered = records.filter((r) => r.id !== id);
   await saveAllRecords(filtered);
 }
+
+export async function updateRecord(id: string, newValue: number): Promise<void> {
+  const records = await getAllRecords();
+  const updated = records.map((r) =>
+    r.id === id ? { ...r, value: newValue } : r
+  );
+  await saveAllRecords(updated);
+}
