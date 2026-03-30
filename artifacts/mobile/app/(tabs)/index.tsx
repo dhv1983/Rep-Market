@@ -1,7 +1,6 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   Platform,
-  Pressable,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -9,12 +8,10 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "@/context/AppContext";
 import { EXERCISES } from "@/types/exercise";
 import { ExerciseCard } from "@/components/ExerciseCard";
-import { CalendarModal } from "@/components/CalendarModal";
 
 const COLORS = {
   background: "#020617",
@@ -45,8 +42,7 @@ function formatDisplayDate(dateStr: string): string {
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { selectedDate, setSelectedDate, totals, yesterdayTotals } = useApp();
-  const [calendarVisible, setCalendarVisible] = useState(false);
+  const { selectedDate, totals, yesterdayTotals } = useApp();
 
   const topPadding = Platform.OS === "web" ? 67 : insets.top;
   const bottomPadding = Platform.OS === "web" ? 34 : 0;
@@ -62,12 +58,6 @@ export default function HomeScreen() {
           <Text style={styles.appTitle}>Rep Market</Text>
           <Text style={styles.dateSubtitle}>{formatDisplayDate(selectedDate)}</Text>
         </View>
-        <Pressable
-          style={({ pressed }) => [styles.calBtn, { opacity: pressed ? 0.7 : 1 }]}
-          onPress={() => setCalendarVisible(true)}
-        >
-          <Feather name="calendar" size={20} color={COLORS.tint} />
-        </Pressable>
       </View>
 
       <ScrollView
@@ -101,12 +91,6 @@ export default function HomeScreen() {
         })}
       </ScrollView>
 
-      <CalendarModal
-        visible={calendarVisible}
-        selectedDate={selectedDate}
-        onClose={() => setCalendarVisible(false)}
-        onSelectDate={setSelectedDate}
-      />
     </View>
   );
 }
@@ -135,16 +119,6 @@ const styles = StyleSheet.create({
     color: "#64748b",
     fontSize: 13,
     marginTop: 1,
-  },
-  calBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(16,185,129,0.1)",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(16,185,129,0.2)",
   },
   scrollContent: {
     paddingTop: 16,
