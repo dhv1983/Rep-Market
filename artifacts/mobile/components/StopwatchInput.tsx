@@ -19,7 +19,7 @@ interface Props {
 export function StopwatchInput({ onSave, color }: Props) {
   const [elapsed, setElapsed] = useState(0);
   const [running, setRunning] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<boolean>(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startTimeRef = useRef<number>(0);
   const accumulatedRef = useRef<number>(0);
@@ -67,7 +67,7 @@ export function StopwatchInput({ onSave, color }: Props) {
   return (
     <View style={styles.container}>
       <Text style={[styles.timer, { color }]}>{timeStr}</Text>
-      <Text style={styles.subtitle}>minutos : segundos</Text>
+      <Text style={styles.subtitle}>minutes : seconds</Text>
 
       <View style={styles.controls}>
         <Pressable
@@ -83,7 +83,7 @@ export function StopwatchInput({ onSave, color }: Props) {
             color={color}
           />
           <Text style={[styles.toggleBtnText, { color }]}>
-            {running ? "Pausar" : "Iniciar"}
+            {running ? "Pause" : "Start"}
           </Text>
         </Pressable>
 
@@ -100,7 +100,7 @@ export function StopwatchInput({ onSave, color }: Props) {
         >
           <Feather name="check" size={22} color="#fff" />
           <Text style={styles.saveBtnText}>
-            {saved ? "Guardado!" : "Guardar"}
+            {saved ? "Saved!" : "Save"}
           </Text>
         </Pressable>
       </View>
@@ -113,7 +113,7 @@ export function StopwatchInput({ onSave, color }: Props) {
           }}
           style={styles.resetBtn}
         >
-          <Text style={styles.resetText}>Reiniciar</Text>
+          <Text style={styles.resetText}>Reset</Text>
         </Pressable>
       )}
     </View>

@@ -94,7 +94,7 @@ export function SliderInput({ onSave, unitLabel, color }: Props) {
           style={styles.manualInput}
           value={manualInput}
           onChangeText={setManualInput}
-          placeholder="Número manual"
+          placeholder="Enter number"
           placeholderTextColor={C.textDim}
           keyboardType="number-pad"
           returnKeyType="done"
@@ -120,7 +120,7 @@ export function SliderInput({ onSave, unitLabel, color }: Props) {
         disabled={sliderValue === 0 || isSaving}
       >
         <Text style={styles.saveBtnText}>
-          {isSaving ? "Guardado!" : `Guardar ${sliderValue}`}
+          {isSaving ? "Saved!" : `Save ${sliderValue}`}
         </Text>
       </Pressable>
     </View>

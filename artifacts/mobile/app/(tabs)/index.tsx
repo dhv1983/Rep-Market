@@ -31,13 +31,13 @@ function formatDisplayDate(dateStr: string): string {
   const today = new Date();
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 
-  if (dateStr === todayStr) return "Hoy";
+  if (dateStr === todayStr) return "Today";
 
   const d = new Date(dateStr + "T00:00:00");
   const day = d.getDate();
   const months = [
-    "ene", "feb", "mar", "abr", "may", "jun",
-    "jul", "ago", "sep", "oct", "nov", "dic",
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
   ];
   return `${day} ${months[d.getMonth()]}`;
 }
@@ -75,9 +75,9 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.summaryBanner}>
-          <Text style={styles.summaryLabel}>Total del día</Text>
+          <Text style={styles.summaryLabel}>Today's total</Text>
           <Text style={styles.summaryValue}>{totalToday}</Text>
-          <Text style={styles.summaryUnit}>acciones</Text>
+          <Text style={styles.summaryUnit}>actions</Text>
         </View>
 
         {EXERCISES.map((exercise) => {

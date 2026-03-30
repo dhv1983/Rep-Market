@@ -20,7 +20,7 @@ export interface ExerciseMeta {
 export const EXERCISES: ExerciseMeta[] = [
   {
     type: "pushups",
-    label: "Flexiones",
+    label: "Push Ups",
     unit: "reps",
     unitLabel: "reps",
     icon: "activity",
@@ -28,15 +28,15 @@ export const EXERCISES: ExerciseMeta[] = [
   },
   {
     type: "planks",
-    label: "Plancha",
+    label: "Planks",
     unit: "seconds",
-    unitLabel: "seg",
+    unitLabel: "sec",
     icon: "clock",
     color: "#3b82f6",
   },
   {
     type: "squats",
-    label: "Sentadillas",
+    label: "Squats",
     unit: "reps",
     unitLabel: "reps",
     icon: "zap",

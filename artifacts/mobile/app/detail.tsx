@@ -36,10 +36,10 @@ function formatDateFull(dateStr: string): string {
   const d = new Date(dateStr + "T00:00:00");
   const day = d.getDate();
   const months = [
-    "enero", "febrero", "marzo", "abril", "mayo", "junio",
-    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
   ];
-  return `${day} de ${months[d.getMonth()]}`;
+  return `${months[d.getMonth()]} ${day}`;
 }
 
 export default function DetailScreen() {
@@ -112,7 +112,7 @@ export default function DetailScreen() {
       >
         <View style={styles.statsRow}>
           <View style={styles.statBox}>
-            <Text style={styles.statLabel}>HOY</Text>
+            <Text style={styles.statLabel}>TODAY</Text>
             <Text style={[styles.statValue, { color: exercise.color }]}>
               {totalForDate}
             </Text>
@@ -120,16 +120,16 @@ export default function DetailScreen() {
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statBox}>
-            <Text style={styles.statLabel}>MEDIA 7 DÍAS</Text>
+            <Text style={styles.statLabel}>7-DAY AVG</Text>
             <Text style={[styles.statValue, { color: exercise.color }]}>
               {avg}
             </Text>
-            <Text style={styles.statUnit}>{exercise.unitLabel}/día</Text>
+            <Text style={styles.statUnit}>{exercise.unitLabel}/day</Text>
           </View>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Últimos 7 días</Text>
+          <Text style={styles.sectionTitle}>Last 7 days</Text>
           <BarChart
             data={chartData}
             color={exercise.color}
@@ -147,12 +147,12 @@ export default function DetailScreen() {
 
           {loading ? (
             <View style={styles.emptyState}>
-              <Text style={styles.emptyText}>Cargando...</Text>
+              <Text style={styles.emptyText}>Loading...</Text>
             </View>
           ) : entries.length === 0 ? (
             <View style={styles.emptyState}>
               <Feather name="inbox" size={28} color={COLORS.textDim} />
-              <Text style={styles.emptyText}>Sin registros para este día</Text>
+              <Text style={styles.emptyText}>No entries for this day</Text>
             </View>
           ) : (
             <View style={styles.entriesList}>

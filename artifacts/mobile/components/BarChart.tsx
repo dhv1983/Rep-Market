@@ -4,7 +4,7 @@ import Colors from "@/constants/colors";
 
 const C = Colors.dark;
 
-const DAYS_ES_SHORT = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"];
+const DAYS_ES_SHORT = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
 function getDayLabel(dateStr: string): string {
   const d = new Date(dateStr + "T00:00:00");
