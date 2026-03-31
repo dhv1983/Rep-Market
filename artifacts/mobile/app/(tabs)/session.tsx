@@ -240,22 +240,21 @@ export default function SessionScreen() {
     await logExercise(type as any, value);
     const next = { ...savedValues, [type]: value };
     setSavedValues(next);
-    if (exercises.every((e) => (next[e.type] ?? 0) > 0)) {
-      const summary = exercises
-        .map((e) => `${next[e.type]} ${e.unitLabel} ${e.label}`)
-        .join(" · ");
-      scheduleSessionReminder(prefs.session, summary);
-      setTimeout(() => {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        setSaved(true);
-        setTimeout(async () => {
-          setSaved(false);
-          setPhase("idle");
-          await loadAndSelect();
-        }, 1800);
-      }, 500);
-    }
-  }, [savedValues, exercises, logExercise, loadAndSelect, prefs.session]);
+  }, [savedValues, logExercise]);
+
+  const handleFinalSave = useCallback(async () => {
+    const summary = exercises
+      .map((e) => `${savedValues[e.type]} ${e.unitLabel} ${e.label}`)
+      .join(" · ");
+    scheduleSessionReminder(prefs.session, summary);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setSaved(true);
+    setTimeout(async () => {
+      setSaved(false);
+      setPhase("idle");
+      await loadAndSelect();
+    }, 1800);
+  }, [savedValues, exercises, loadAndSelect, prefs.session]);
 
   return (
     <View style={[styles.container, { paddingTop: topPad }]}>
@@ -457,13 +456,25 @@ export default function SessionScreen() {
                   <Text style={styles.btnText}>End Session</Text>
                 </Pressable>
               )}
-              {phase === "logging" && (
-                <View style={styles.logProgress}>
-                  <Text style={styles.logProgressText}>
-                    {exercises.filter((e) => (savedValues[e.type] ?? 0) > 0).length} / {exercises.length} logged
-                  </Text>
-                </View>
-              )}
+              {phase === "logging" && (() => {
+                const doneCount = exercises.filter((e) => (savedValues[e.type] ?? 0) > 0).length;
+                const allDone = doneCount === exercises.length;
+                return allDone ? (
+                  <Pressable
+                    style={({ pressed }) => [styles.saveSessionBtn, { opacity: pressed ? 0.85 : 1 }]}
+                    onPress={handleFinalSave}
+                  >
+                    <Feather name="check-circle" size={18} color="#fff" />
+                    <Text style={styles.btnText}>Save Session</Text>
+                  </Pressable>
+                ) : (
+                  <View style={styles.logProgress}>
+                    <Text style={styles.logProgressText}>
+                      {doneCount} / {exercises.length} logged — save each exercise above
+                    </Text>
+                  </View>
+                );
+              })()}
             </View>
 
             {phase === "idle" && (
@@ -681,6 +692,15 @@ const styles = StyleSheet.create({
   },
   endBtn: {
     backgroundColor: C.danger,
+    borderRadius: 14,
+    paddingVertical: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  saveSessionBtn: {
+    backgroundColor: C.accent,
     borderRadius: 14,
     paddingVertical: 16,
     flexDirection: "row",
