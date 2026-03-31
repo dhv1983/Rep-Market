@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   Platform,
+  Pressable,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -12,18 +13,17 @@ import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "@/context/AppContext";
-import { EXERCISES, EXERCISE_GROUPS } from "@/types/exercise";
+import { EXERCISE_GROUPS } from "@/types/exercise";
 import { ExerciseCard } from "@/components/ExerciseCard";
 
-const COLORS = {
-  background: "#020617",
-  surface: "#0f172a",
-  border: "#334155",
-  text: "#f1f5f9",
-  textMuted: "#94a3b8",
-  textDim: "#64748b",
-  tint: "#10b981",
-};
+type FilterKey = "ALL" | "UPPER" | "LOWER" | "CORE";
+
+const FILTERS: { key: FilterKey; label: string }[] = [
+  { key: "ALL", label: "All" },
+  { key: "UPPER", label: "Upper" },
+  { key: "LOWER", label: "Lower" },
+  { key: "CORE", label: "Core" },
+];
 
 function formatDisplayDate(dateStr: string): string {
   const today = new Date();
@@ -39,25 +39,29 @@ export default function RepsScreen() {
   const insets = useSafeAreaInsets();
   const { selectedDate, totals, yesterdayTotals } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeFilter, setActiveFilter] = useState<FilterKey>("ALL");
 
   const topPadding = Platform.OS === "web" ? 67 : insets.top;
   const bottomPadding = Platform.OS === "web" ? 34 : 0;
 
   const query = searchQuery.trim().toLowerCase();
-  const filteredGroups = EXERCISE_GROUPS.map((group) => ({
-    ...group,
-    exercises: group.exercises.filter(
-      (e) =>
-        !query ||
-        e.label.toLowerCase().includes(query) ||
-        e.muscles.some((m) => m.toLowerCase().includes(query)) ||
-        group.label.toLowerCase().includes(query)
-    ),
-  })).filter((g) => g.exercises.length > 0);
+
+  const allExercises = EXERCISE_GROUPS.flatMap((group) =>
+    group.exercises.map((e) => ({ ...e, groupKey: group.key }))
+  );
+
+  const filteredExercises = allExercises.filter((e) => {
+    const matchesGroup = activeFilter === "ALL" || e.groupKey === activeFilter;
+    const matchesQuery =
+      !query ||
+      e.label.toLowerCase().includes(query) ||
+      e.muscles.some((m) => m.toLowerCase().includes(query));
+    return matchesGroup && matchesQuery;
+  });
 
   return (
     <View style={[styles.container, { paddingTop: topPadding }]}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.background} />
+      <StatusBar barStyle="light-content" backgroundColor="#020617" />
 
       <View style={styles.headerBar}>
         <View>
@@ -67,7 +71,7 @@ export default function RepsScreen() {
       </View>
 
       <View style={styles.searchWrapper}>
-        <Feather name="search" size={16} color="#64748b" style={styles.searchIcon} />
+        <Feather name="search" size={16} color="#64748b" />
         <TextInput
           style={styles.searchInput}
           placeholder="Search exercises, muscles…"
@@ -85,9 +89,25 @@ export default function RepsScreen() {
             size={16}
             color="#64748b"
             onPress={() => setSearchQuery("")}
-            style={styles.clearIcon}
           />
         )}
+      </View>
+
+      <View style={styles.filtersRow}>
+        {FILTERS.map((f) => {
+          const active = activeFilter === f.key;
+          return (
+            <Pressable
+              key={f.key}
+              style={[styles.chip, active && styles.chipActive]}
+              onPress={() => setActiveFilter(f.key)}
+            >
+              <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                {f.label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       <ScrollView
@@ -95,33 +115,25 @@ export default function RepsScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {filteredGroups.length === 0 ? (
+        {filteredExercises.length === 0 ? (
           <View style={styles.empty}>
             <Feather name="search" size={28} color="#334155" />
             <Text style={styles.emptyText}>No exercises found</Text>
           </View>
         ) : (
-          filteredGroups.map((group) => (
-            <View key={group.key} style={styles.group}>
-              <View style={styles.groupHeaderRow}>
-                <View style={[styles.groupAccent, { backgroundColor: group.color }]} />
-                <Text style={styles.groupLabel}>{group.label}</Text>
-              </View>
-              {group.exercises.map((exercise) => (
-                <ExerciseCard
-                  key={exercise.type}
-                  exercise={exercise}
-                  total={totals[exercise.type] ?? 0}
-                  yesterdayTotal={yesterdayTotals[exercise.type] ?? 0}
-                  onInfoPress={() => {
-                    router.push({
-                      pathname: "/detail",
-                      params: { type: exercise.type },
-                    });
-                  }}
-                />
-              ))}
-            </View>
+          filteredExercises.map((exercise) => (
+            <ExerciseCard
+              key={exercise.type}
+              exercise={exercise}
+              total={totals[exercise.type] ?? 0}
+              yesterdayTotal={yesterdayTotals[exercise.type] ?? 0}
+              onInfoPress={() => {
+                router.push({
+                  pathname: "/detail",
+                  params: { type: exercise.type },
+                });
+              }}
+            />
           ))
         )}
       </ScrollView>
@@ -168,14 +180,38 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     gap: 8,
   },
-  searchIcon: { flexShrink: 0 },
   searchInput: {
     flex: 1,
     color: "#f1f5f9",
     fontSize: 15,
     padding: 0,
   },
-  clearIcon: { flexShrink: 0, padding: 2 },
+  filtersRow: {
+    flexDirection: "row",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: "#0f172a",
+    borderWidth: 1,
+    borderColor: "#1e293b",
+  },
+  chipActive: {
+    backgroundColor: "#10b981",
+    borderColor: "#10b981",
+  },
+  chipText: {
+    color: "#64748b",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  chipTextActive: {
+    color: "#020617",
+  },
   empty: {
     alignItems: "center",
     paddingTop: 60,
@@ -186,28 +222,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   scrollContent: {
-    paddingTop: 8,
-  },
-  group: {
-    marginBottom: 4,
-  },
-  groupHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginHorizontal: 16,
-    marginTop: 12,
-    marginBottom: 4,
-  },
-  groupAccent: {
-    width: 3,
-    height: 14,
-    borderRadius: 2,
-  },
-  groupLabel: {
-    color: "#94a3b8",
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.5,
+    paddingTop: 4,
   },
 });
