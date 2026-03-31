@@ -16,13 +16,13 @@ import { useApp } from "@/context/AppContext";
 import { EXERCISE_GROUPS } from "@/types/exercise";
 import { ExerciseCard } from "@/components/ExerciseCard";
 
-type FilterKey = "ALL" | "UPPER" | "LOWER" | "CORE";
+type FilterKey = "all" | "upper" | "lower" | "core";
 
 const FILTERS: { key: FilterKey; label: string }[] = [
-  { key: "ALL", label: "All" },
-  { key: "UPPER", label: "Upper" },
-  { key: "LOWER", label: "Lower" },
-  { key: "CORE", label: "Core" },
+  { key: "all", label: "All" },
+  { key: "upper", label: "Upper" },
+  { key: "lower", label: "Lower" },
+  { key: "core", label: "Core" },
 ];
 
 function formatDisplayDate(dateStr: string): string {
@@ -39,7 +39,7 @@ export default function RepsScreen() {
   const insets = useSafeAreaInsets();
   const { selectedDate, totals, yesterdayTotals } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeFilter, setActiveFilter] = useState<FilterKey>("ALL");
+  const [activeFilter, setActiveFilter] = useState<FilterKey>("all");
 
   const topPadding = Platform.OS === "web" ? 67 : insets.top;
   const bottomPadding = Platform.OS === "web" ? 34 : 0;
@@ -51,7 +51,7 @@ export default function RepsScreen() {
   );
 
   const filteredExercises = allExercises.filter((e) => {
-    const matchesGroup = activeFilter === "ALL" || e.groupKey === activeFilter;
+    const matchesGroup = activeFilter === "all" || e.groupKey === activeFilter;
     const matchesQuery =
       !query ||
       e.label.toLowerCase().includes(query) ||
