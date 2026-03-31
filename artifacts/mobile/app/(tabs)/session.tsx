@@ -14,8 +14,8 @@ import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { useApp } from "@/context/AppContext";
-import { EXERCISE_GROUPS, EXERCISES, ExerciseMeta, ExerciseRecord } from "@/types/exercise";
-import { getTodayTotalsForTypes, getRecordsByDate } from "@/storage/db";
+import { EXERCISE_GROUPS, EXERCISES, ExerciseMeta } from "@/types/exercise";
+import { getTodayTotalsForTypes } from "@/storage/db";
 import { Preferences, loadPreferences } from "@/storage/preferences";
 import { scheduleSessionReminder } from "@/utils/notifications";
 import { SliderInput } from "@/components/SliderInput";
@@ -41,31 +41,35 @@ const C = {
 
 const SNOOZE_KEY = "repmarket_snooze";
 const SNOOZE_DURATION = 60 * 60 * 1000;
-const SESSION_GAP_MS = 10 * 60 * 1000;
+const SESSIONS_LOG_KEY = "repmarket_sessions_log";
 
 const EXERCISE_META = Object.fromEntries(EXERCISES.map((e) => [e.type, e]));
 
-interface SessionGroup {
-  startedAt: number;
-  records: ExerciseRecord[];
+interface SavedSession {
+  id: string;
+  date: string;
+  timestamp: number;
+  entries: { type: string; value: number }[];
 }
 
-function groupIntoSessions(records: ExerciseRecord[]): SessionGroup[] {
-  if (records.length === 0) return [];
-  const sorted = [...records].sort((a, b) => a.timestamp - b.timestamp);
-  const groups: SessionGroup[] = [];
-  let current: SessionGroup = { startedAt: sorted[0].timestamp, records: [sorted[0]] };
-  for (let i = 1; i < sorted.length; i++) {
-    const gap = sorted[i].timestamp - sorted[i - 1].timestamp;
-    if (gap < SESSION_GAP_MS) {
-      current.records.push(sorted[i]);
-    } else {
-      groups.push(current);
-      current = { startedAt: sorted[i].timestamp, records: [sorted[i]] };
-    }
+async function saveSessionLog(entries: { type: string; value: number }[], date: string): Promise<void> {
+  try {
+    const raw = await AsyncStorage.getItem(SESSIONS_LOG_KEY);
+    const all: SavedSession[] = raw ? JSON.parse(raw) : [];
+    all.push({ id: Date.now().toString(), date, timestamp: Date.now(), entries });
+    await AsyncStorage.setItem(SESSIONS_LOG_KEY, JSON.stringify(all));
+  } catch {}
+}
+
+async function getTodaySessions(date: string): Promise<SavedSession[]> {
+  try {
+    const raw = await AsyncStorage.getItem(SESSIONS_LOG_KEY);
+    if (!raw) return [];
+    const all: SavedSession[] = JSON.parse(raw);
+    return all.filter((s) => s.date === date).reverse();
+  } catch {
+    return [];
   }
-  groups.push(current);
-  return groups.reverse();
 }
 
 function formatTime(ts: number): string {
@@ -160,23 +164,23 @@ export default function SessionScreen() {
   const [elapsed, setElapsed] = useState(0);
   const [savedValues, setSavedValues] = useState<Record<string, number>>({});
   const [saved, setSaved] = useState(false);
-  const [sessionGroups, setSessionGroups] = useState<SessionGroup[]>([]);
+  const [sessionGroups, setSessionGroups] = useState<SavedSession[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const loadAndSelect = useCallback(async () => {
     setLoading(true);
     const today = todayString();
-    const [allTotals, activeSnoozes, activePrefs, todayRecs] = await Promise.all([
+    const [allTotals, activeSnoozes, activePrefs, todaySessions] = await Promise.all([
       getTodayTotalsForTypes(EXERCISES.map((e) => e.type), today),
       loadSnoozes(),
       loadPreferences(),
-      getRecordsByDate(today),
+      getTodaySessions(today),
     ]);
     setTodayTotals(allTotals);
     setSnoozes(activeSnoozes);
     setPrefs(activePrefs);
     setExercises(buildSmartSession(allTotals, activeSnoozes, activePrefs));
-    setSessionGroups(groupIntoSessions(todayRecs));
+    setSessionGroups(todaySessions);
     setLoading(false);
   }, []);
 
@@ -243,6 +247,11 @@ export default function SessionScreen() {
   }, [savedValues, logExercise]);
 
   const handleFinalSave = useCallback(async () => {
+    const today = todayString();
+    const entries = exercises
+      .filter((e) => (savedValues[e.type] ?? 0) > 0)
+      .map((e) => ({ type: e.type, value: savedValues[e.type] }));
+    await saveSessionLog(entries, today);
     const summary = exercises
       .map((e) => `${savedValues[e.type]} ${e.unitLabel} ${e.label}`)
       .join(" · ");
@@ -489,35 +498,29 @@ export default function SessionScreen() {
                     <Text style={styles.logEmptyText}>No sessions logged yet today</Text>
                   </View>
                 ) : (
-                  sessionGroups.map((group, gi) => {
-                    const aggregated: Record<string, number> = {};
-                    group.records.forEach((r) => {
-                      aggregated[r.exercise_type] = (aggregated[r.exercise_type] ?? 0) + r.value;
-                    });
-                    return (
-                      <View key={gi} style={[styles.logGroup, gi < sessionGroups.length - 1 && styles.logGroupBorder]}>
-                        <View style={styles.logGroupHeader}>
-                          <Feather name="clock" size={11} color={C.accent} />
-                          <Text style={styles.logGroupTime}>{formatTime(group.startedAt)}</Text>
-                        </View>
-                        <View style={styles.logGroupRows}>
-                          {Object.entries(aggregated).map(([type, value]) => {
-                            const meta = EXERCISE_META[type];
-                            if (!meta) return null;
-                            return (
-                              <View key={type} style={styles.logRow}>
-                                <Text style={styles.logRowEmoji}>{meta.emoji}</Text>
-                                <Text style={styles.logRowName}>{meta.label}</Text>
-                                <Text style={[styles.logRowValue, { color: meta.color }]}>
-                                  {value} {meta.unitLabel}
-                                </Text>
-                              </View>
-                            );
-                          })}
-                        </View>
+                  sessionGroups.map((session, gi) => (
+                    <View key={session.id} style={[styles.logGroup, gi < sessionGroups.length - 1 && styles.logGroupBorder]}>
+                      <View style={styles.logGroupHeader}>
+                        <Feather name="clock" size={11} color={C.accent} />
+                        <Text style={styles.logGroupTime}>{formatTime(session.timestamp)}</Text>
                       </View>
-                    );
-                  })
+                      <View style={styles.logGroupRows}>
+                        {session.entries.map(({ type, value }) => {
+                          const meta = EXERCISE_META[type];
+                          if (!meta) return null;
+                          return (
+                            <View key={type} style={styles.logRow}>
+                              <Text style={styles.logRowEmoji}>{meta.emoji}</Text>
+                              <Text style={styles.logRowName}>{meta.label}</Text>
+                              <Text style={[styles.logRowValue, { color: meta.color }]}>
+                                {value} {meta.unitLabel}
+                              </Text>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  ))
                 )}
               </View>
             )}
