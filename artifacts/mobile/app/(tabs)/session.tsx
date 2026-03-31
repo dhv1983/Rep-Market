@@ -238,24 +238,22 @@ export default function SessionScreen() {
 
   const handleExerciseSave = useCallback(async (type: string, value: number) => {
     await logExercise(type as any, value);
-    setSavedValues((prev) => {
-      const next = { ...prev, [type]: value };
-      if (exercises.every((e) => (next[e.type] ?? 0) > 0)) {
-        const summary = exercises
-          .map((e) => `${next[e.type]} ${e.unitLabel} ${e.label}`)
-          .join(" · ");
-        scheduleSessionReminder(prefs.session, summary);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        setSaved(true);
-        setTimeout(async () => {
-          setSaved(false);
-          setPhase("idle");
-          await loadAndSelect();
-        }, 1800);
-      }
-      return next;
-    });
-  }, [exercises, logExercise, loadAndSelect, prefs.session]);
+    const next = { ...savedValues, [type]: value };
+    setSavedValues(next);
+    if (exercises.every((e) => (next[e.type] ?? 0) > 0)) {
+      const summary = exercises
+        .map((e) => `${next[e.type]} ${e.unitLabel} ${e.label}`)
+        .join(" · ");
+      scheduleSessionReminder(prefs.session, summary);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setSaved(true);
+      setTimeout(async () => {
+        setSaved(false);
+        setPhase("idle");
+        await loadAndSelect();
+      }, 1800);
+    }
+  }, [savedValues, exercises, logExercise, loadAndSelect, prefs.session]);
 
   return (
     <View style={[styles.container, { paddingTop: topPad }]}>
