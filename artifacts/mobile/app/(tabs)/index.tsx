@@ -26,8 +26,8 @@ export default function HomeScreen() {
           <View style={styles.iconWrap}>
             <Feather name="zap" size={32} color="#10b981" />
           </View>
-          <Text style={styles.soon}>Muy pronto</Text>
-          <Text style={styles.sub}>Estamos trabajando en algo nuevo. Vuelve pronto.</Text>
+          <Text style={styles.soon}>Coming Soon</Text>
+          <Text style={styles.sub}>We're working on something new. Check back soon.</Text>
         </View>
       </View>
     </View>

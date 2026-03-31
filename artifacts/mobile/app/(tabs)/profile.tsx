@@ -42,7 +42,7 @@ const C = {
   overlay: "rgba(0,0,0,0.7)",
 };
 
-const DAYS = ["L", "M", "M", "J", "V", "S", "D"];
+const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const REMINDER_OPTIONS = [15, 30, 45, 60, 90, 120];
 
 function pad(n: number) { return n.toString().padStart(2, "0"); }
