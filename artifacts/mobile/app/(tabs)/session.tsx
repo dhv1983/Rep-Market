@@ -17,6 +17,7 @@ import * as Haptics from "expo-haptics";
 import { useApp } from "@/context/AppContext";
 import { EXERCISE_GROUPS, EXERCISES, ExerciseMeta } from "@/types/exercise";
 import { getTodayTotalsForTypes } from "@/storage/db";
+import { Preferences, loadPreferences } from "@/storage/preferences";
 
 const C = {
   bg: "#020617",
@@ -90,11 +91,21 @@ async function removeSnooze(type: string): Promise<void> {
 
 function buildSmartSession(
   totals: Record<string, number>,
-  snoozes: SnoozeMap
+  snoozes: SnoozeMap,
+  prefs: Preferences
 ): ExerciseMeta[] {
   return EXERCISE_GROUPS.map((group) => {
-    const available = group.exercises.filter((e) => !snoozes[e.type]);
-    const pool = available.length > 0 ? available : group.exercises;
+    const favType = prefs.favorites[group.label];
+    const notDisabled = group.exercises.filter((e) => !prefs.disabled[e.type]);
+    const base = notDisabled.length > 0 ? notDisabled : group.exercises;
+    const notSnoozed = base.filter((e) => !snoozes[e.type]);
+    const pool = notSnoozed.length > 0 ? notSnoozed : base;
+
+    if (favType) {
+      const fav = pool.find((e) => e.type === favType);
+      if (fav) return fav;
+    }
+
     return pool.reduce((lowest, ex) => {
       return (totals[ex.type] ?? 0) < (totals[lowest.type] ?? 0) ? ex : lowest;
     });
@@ -111,6 +122,7 @@ export default function SessionScreen() {
   const [exercises, setExercises] = useState<ExerciseMeta[]>([]);
   const [todayTotals, setTodayTotals] = useState<Record<string, number>>({});
   const [snoozes, setSnoozes] = useState<SnoozeMap>({});
+  const [prefs, setPrefs] = useState<Preferences>({ favorites: {}, disabled: {} });
   const [loading, setLoading] = useState(true);
   const [elapsed, setElapsed] = useState(0);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -119,13 +131,15 @@ export default function SessionScreen() {
 
   const loadAndSelect = useCallback(async () => {
     setLoading(true);
-    const [allTotals, activeSnoozes] = await Promise.all([
+    const [allTotals, activeSnoozes, activePrefs] = await Promise.all([
       getTodayTotalsForTypes(EXERCISES.map((e) => e.type), todayString()),
       loadSnoozes(),
+      loadPreferences(),
     ]);
     setTodayTotals(allTotals);
     setSnoozes(activeSnoozes);
-    setExercises(buildSmartSession(allTotals, activeSnoozes));
+    setPrefs(activePrefs);
+    setExercises(buildSmartSession(allTotals, activeSnoozes, activePrefs));
     setLoading(false);
   }, []);
 
@@ -147,14 +161,19 @@ export default function SessionScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const group = EXERCISE_GROUPS[groupIndex];
     const current = exercises[groupIndex];
-    const notSnoozed = group.exercises.filter((e) => !snoozes[e.type] && e.type !== current.type);
+    const available = group.exercises.filter(
+      (e) => e.type !== current.type && !prefs.disabled[e.type]
+    );
+    const notSnoozed = available.filter((e) => !snoozes[e.type]);
     const pool = notSnoozed.length > 0
       ? notSnoozed
+      : available.length > 0
+      ? available
       : group.exercises.filter((e) => e.type !== current.type);
     if (pool.length === 0) return;
     const next = pool[Math.floor(Math.random() * pool.length)];
     setExercises((prev) => prev.map((e, idx) => (idx === groupIndex ? next : e)));
-  }, [exercises, snoozes]);
+  }, [exercises, snoozes, prefs]);
 
   const handleSnooze = useCallback(async (ex: ExerciseMeta) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
