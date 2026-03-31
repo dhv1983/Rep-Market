@@ -1,0 +1,49 @@
+"I need to replace the current app/(tabs)/index.tsx (which is a 'Coming Soon' placeholder) with a new market-style dashboard home screen. Here's the full design spec:
+CONCEPT: Each exercise is treated as a stock ticker (e.g. $PUSH, $PULL, $SQTS)
+SECTIONS TO BUILD (top to bottom):
+
+Header — "Rep Market" label + green pulsing live dot + "Body Market — Open" + today's date/time
+Market Summary (4 metric cards in a row):
+
+Today's Vol → Object.values(totals).reduce((a,b)=>a+b,0)
+Advancing → count of exercises where totals[type] > yesterdayTotals[type]
+Declining → count of exercises where totals[type] < yesterdayTotals[type]
+7D Avg → average of all exercises' 7-day averages
+
+
+Portfolio Allocation bar — horizontal segmented bar showing % split of today's reps across UPPER (emerald #10b981) / LOWER (amber #f59e0b) / CORE (blue #3b82f6). Groups: UPPER = pushups+pullups+pikepushups, LOWER = squats+glutebridges+lunges, CORE = plank+legraises+deadbug
+Market Alert banner — find the exercise with the biggest negative % vs yesterday, show: $TICKER (Name) is down X% vs yesterday — consider investing more reps today. Tap → navigate to that exercise's detail screen
+Top Movers (2-card grid) — biggest gainer and biggest loser this week, each showing: $TICKER, full name, today's total, % vs yesterday, 7-day sparkline
+All Tickers table — filterable by ALL / UPPER / LOWER / CORE. Columns: Ticker ($PUSH etc), Today, 7D Avg, vs Yday (% badge green/red), 7D sparkline, Signal. Signal logic: if pct < -15 → BUY, if today < avg7*0.8 → ADD, else HOLD. Tap row → navigate to /detail?type={exercise_type}
+
+DATA SOURCES (all already available in AppContext):
+
+totals → today's reps per exercise (already in context)
+yesterdayTotals → yesterday's reps (already in context)
+get7DayTotals(type) → returns { 'YYYY-MM-DD': number } for last 7 days → use for sparklines + 7D avg
+Navigate to detail: router.push(\/detail?type=${type}`)`
+
+EXERCISE LIST (in order):
+{ type:'pushups',      ticker:'PUSH', name:'Push-ups',      group:'UPPER', unit:'reps' }
+{ type:'pullups',      ticker:'PULL', name:'Pull-ups',      group:'UPPER', unit:'reps' }
+{ type:'pikepushups',  ticker:'PIKE', name:'Pike Push-ups', group:'UPPER', unit:'reps' }
+{ type:'squats',       ticker:'SQTS', name:'Squats',        group:'LOWER', unit:'reps' }
+{ type:'glutebridges', ticker:'GLUT', name:'Glute Bridges', group:'LOWER', unit:'reps' }
+{ type:'lunges',       ticker:'LNGE', name:'Lunges',        group:'LOWER', unit:'reps' }
+{ type:'plank',        ticker:'PLNK', name:'Plank',         group:'CORE',  unit:'sec'  }
+{ type:'legraises',    ticker:'LEGR', name:'Leg Raises',    group:'CORE',  unit:'reps' }
+{ type:'deadbug',      ticker:'DBUG', name:'Dead Bug',      group:'CORE',  unit:'reps' }
+STYLING:
+
+Dark theme only: bg #020617, surface #0f172a, accent #10b981
+Use monospace font (fontFamily: 'Courier New' or Platform.select) for all ticker/number text
+$ sign in the ticker must be colored #10b981, the rest of the ticker in normal text color
+Sparklines: custom SVG rendered via <Svg> from react-native-svg — 7 data points, colored green if up, red if down
+All existing StyleSheet patterns from the app apply
+
+NOTES:
+
+Wrap everything in a ScrollView
+Load 7-day data on mount with Promise.all across all 9 exercises
+Add a loading state while data fetches
+The tab label for this screen should be 'Market' and use a trending-up icon (Feather: trending-up)"**
