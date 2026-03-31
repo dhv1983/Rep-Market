@@ -18,6 +18,7 @@ import { useApp } from "@/context/AppContext";
 import { EXERCISE_GROUPS, EXERCISES, ExerciseMeta } from "@/types/exercise";
 import { getTodayTotalsForTypes } from "@/storage/db";
 import { Preferences, loadPreferences } from "@/storage/preferences";
+import { scheduleSessionReminder } from "@/utils/notifications";
 
 const C = {
   bg: "#020617",
@@ -210,13 +211,23 @@ export default function SessionScreen() {
     });
     await Promise.all(promises);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+    const summary = exercises
+      .map((e) => {
+        const v = parseInt(values[e.type] || "0", 10);
+        return v > 0 ? `${v} ${e.unitLabel} ${e.label}` : null;
+      })
+      .filter(Boolean)
+      .join(" · ");
+    scheduleSessionReminder(prefs.session, summary);
+
     setSaved(true);
     setTimeout(async () => {
       setSaved(false);
       setPhase("idle");
       await loadAndSelect();
     }, 1800);
-  }, [exercises, values, logExercise, loadAndSelect]);
+  }, [exercises, values, logExercise, loadAndSelect, prefs.session]);
 
   const allFilled = exercises.every((e) => {
     const v = parseInt(values[e.type] || "0", 10);
