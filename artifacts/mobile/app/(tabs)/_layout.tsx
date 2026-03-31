@@ -29,7 +29,7 @@ type TabItem = {
 
 const TABS: TabItem[] = [
   { name: "index", label: "Home", icon: "home", sfIcon: "house" },
-  { name: "session", label: "Session", icon: "play-circle", sfIcon: "play.circle" },
+  { name: "session", label: "Sessions", icon: "play-circle", sfIcon: "play.circle" },
   { name: "progress", label: "Progress", icon: "bar-chart-2", sfIcon: "chart.bar" },
   { name: "profile", label: "Profile", icon: "user", sfIcon: "person" },
 ];
@@ -94,7 +94,7 @@ function NativeTabLayout() {
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="session">
         <Icon sf={{ default: "play.circle", selected: "play.circle.fill" }} />
-        <Label>Session</Label>
+        <Label>Sessions</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="progress">
         <Icon sf={{ default: "chart.bar", selected: "chart.bar.fill" }} />
