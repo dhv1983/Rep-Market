@@ -14,8 +14,8 @@ import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { useApp } from "@/context/AppContext";
-import { EXERCISE_GROUPS, EXERCISES, ExerciseMeta } from "@/types/exercise";
-import { getTodayTotalsForTypes } from "@/storage/db";
+import { EXERCISE_GROUPS, EXERCISES, ExerciseMeta, ExerciseRecord } from "@/types/exercise";
+import { getTodayTotalsForTypes, getRecordsByDate } from "@/storage/db";
 import { Preferences, loadPreferences } from "@/storage/preferences";
 import { scheduleSessionReminder } from "@/utils/notifications";
 import { SliderInput } from "@/components/SliderInput";
@@ -41,6 +41,37 @@ const C = {
 
 const SNOOZE_KEY = "repmarket_snooze";
 const SNOOZE_DURATION = 60 * 60 * 1000;
+const SESSION_GAP_MS = 10 * 60 * 1000;
+
+const EXERCISE_META = Object.fromEntries(EXERCISES.map((e) => [e.type, e]));
+
+interface SessionGroup {
+  startedAt: number;
+  records: ExerciseRecord[];
+}
+
+function groupIntoSessions(records: ExerciseRecord[]): SessionGroup[] {
+  if (records.length === 0) return [];
+  const sorted = [...records].sort((a, b) => a.timestamp - b.timestamp);
+  const groups: SessionGroup[] = [];
+  let current: SessionGroup = { startedAt: sorted[0].timestamp, records: [sorted[0]] };
+  for (let i = 1; i < sorted.length; i++) {
+    const gap = sorted[i].timestamp - sorted[i - 1].timestamp;
+    if (gap < SESSION_GAP_MS) {
+      current.records.push(sorted[i]);
+    } else {
+      groups.push(current);
+      current = { startedAt: sorted[i].timestamp, records: [sorted[i]] };
+    }
+  }
+  groups.push(current);
+  return groups.reverse();
+}
+
+function formatTime(ts: number): string {
+  const d = new Date(ts);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
 
 type Phase = "idle" | "active" | "logging";
 type SnoozeMap = Record<string, number>;
@@ -129,19 +160,23 @@ export default function SessionScreen() {
   const [elapsed, setElapsed] = useState(0);
   const [savedValues, setSavedValues] = useState<Record<string, number>>({});
   const [saved, setSaved] = useState(false);
+  const [sessionGroups, setSessionGroups] = useState<SessionGroup[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const loadAndSelect = useCallback(async () => {
     setLoading(true);
-    const [allTotals, activeSnoozes, activePrefs] = await Promise.all([
-      getTodayTotalsForTypes(EXERCISES.map((e) => e.type), todayString()),
+    const today = todayString();
+    const [allTotals, activeSnoozes, activePrefs, todayRecs] = await Promise.all([
+      getTodayTotalsForTypes(EXERCISES.map((e) => e.type), today),
       loadSnoozes(),
       loadPreferences(),
+      getRecordsByDate(today),
     ]);
     setTodayTotals(allTotals);
     setSnoozes(activeSnoozes);
     setPrefs(activePrefs);
     setExercises(buildSmartSession(allTotals, activeSnoozes, activePrefs));
+    setSessionGroups(groupIntoSessions(todayRecs));
     setLoading(false);
   }, []);
 
@@ -430,6 +465,51 @@ export default function SessionScreen() {
                 </View>
               )}
             </View>
+
+            {phase === "idle" && (
+              <View style={styles.logSection}>
+                <View style={styles.logSectionHeader}>
+                  <Feather name="list" size={13} color={C.dim} />
+                  <Text style={styles.logSectionTitle}>TODAY'S SESSIONS</Text>
+                </View>
+
+                {sessionGroups.length === 0 ? (
+                  <View style={styles.logEmpty}>
+                    <Text style={styles.logEmptyText}>No sessions logged yet today</Text>
+                  </View>
+                ) : (
+                  sessionGroups.map((group, gi) => {
+                    const aggregated: Record<string, number> = {};
+                    group.records.forEach((r) => {
+                      aggregated[r.exercise_type] = (aggregated[r.exercise_type] ?? 0) + r.value;
+                    });
+                    return (
+                      <View key={gi} style={[styles.logGroup, gi < sessionGroups.length - 1 && styles.logGroupBorder]}>
+                        <View style={styles.logGroupHeader}>
+                          <Feather name="clock" size={11} color={C.accent} />
+                          <Text style={styles.logGroupTime}>{formatTime(group.startedAt)}</Text>
+                        </View>
+                        <View style={styles.logGroupRows}>
+                          {Object.entries(aggregated).map(([type, value]) => {
+                            const meta = EXERCISE_META[type];
+                            if (!meta) return null;
+                            return (
+                              <View key={type} style={styles.logRow}>
+                                <Text style={styles.logRowEmoji}>{meta.emoji}</Text>
+                                <Text style={styles.logRowName}>{meta.label}</Text>
+                                <Text style={[styles.logRowValue, { color: meta.color }]}>
+                                  {value} {meta.unitLabel}
+                                </Text>
+                              </View>
+                            );
+                          })}
+                        </View>
+                      </View>
+                    );
+                  })
+                )}
+              </View>
+            )}
           </>
         )}
       </ScrollView>
@@ -617,4 +697,61 @@ const styles = StyleSheet.create({
   },
   savedText: { color: C.text, fontSize: 20, fontWeight: "700" },
   bannerSub: { color: C.dim, fontSize: 13 },
+  logSection: {
+    marginTop: 28,
+    backgroundColor: C.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: C.border,
+    overflow: "hidden",
+  },
+  logSectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: C.elevated,
+  },
+  logSectionTitle: {
+    color: C.dim,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1,
+  },
+  logEmpty: {
+    paddingVertical: 20,
+    alignItems: "center",
+  },
+  logEmptyText: { color: C.dim, fontSize: 13 },
+  logGroup: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  logGroupBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: C.elevated,
+  },
+  logGroupHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginBottom: 10,
+  },
+  logGroupTime: {
+    color: C.accent,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
+  logGroupRows: { gap: 8 },
+  logRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  logRowEmoji: { fontSize: 15, width: 22 },
+  logRowName: { color: C.muted, fontSize: 13, flex: 1 },
+  logRowValue: { fontSize: 13, fontWeight: "700" },
 });
