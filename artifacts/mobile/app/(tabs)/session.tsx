@@ -203,13 +203,11 @@ export default function SessionScreen() {
   }, [exercises]);
 
   const handleSave = useCallback(async () => {
-    const promises = exercises.map((e) => {
+    for (const e of exercises) {
       const raw = parseInt(values[e.type] || "0", 10);
       const v = isNaN(raw) ? 0 : raw;
-      if (v > 0) return logExercise(e.type, v);
-      return Promise.resolve();
-    });
-    await Promise.all(promises);
+      if (v > 0) await logExercise(e.type, v);
+    }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
     const summary = exercises
