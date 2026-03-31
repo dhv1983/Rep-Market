@@ -49,16 +49,24 @@ interface SavedSession {
   id: string;
   date: string;
   timestamp: number;
+  durationSeconds: number;
   entries: { type: string; value: number }[];
 }
 
-async function saveSessionLog(entries: { type: string; value: number }[], date: string): Promise<void> {
+async function saveSessionLog(entries: { type: string; value: number }[], date: string, durationSeconds: number): Promise<void> {
   try {
     const raw = await AsyncStorage.getItem(SESSIONS_LOG_KEY);
     const all: SavedSession[] = raw ? JSON.parse(raw) : [];
-    all.push({ id: Date.now().toString(), date, timestamp: Date.now(), entries });
+    all.push({ id: Date.now().toString(), date, timestamp: Date.now(), durationSeconds, entries });
     await AsyncStorage.setItem(SESSIONS_LOG_KEY, JSON.stringify(all));
   } catch {}
+}
+
+function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`;
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return s > 0 ? `${m}min ${s}s` : `${m}min`;
 }
 
 async function getTodaySessions(date: string): Promise<SavedSession[]> {
@@ -251,7 +259,7 @@ export default function SessionScreen() {
     const entries = exercises
       .filter((e) => (savedValues[e.type] ?? 0) > 0)
       .map((e) => ({ type: e.type, value: savedValues[e.type] }));
-    await saveSessionLog(entries, today);
+    await saveSessionLog(entries, today, elapsed);
     const summary = exercises
       .map((e) => `${savedValues[e.type]} ${e.unitLabel} ${e.label}`)
       .join(" · ");
@@ -263,7 +271,7 @@ export default function SessionScreen() {
       setPhase("idle");
       await loadAndSelect();
     }, 1800);
-  }, [savedValues, exercises, loadAndSelect, prefs.session]);
+  }, [savedValues, exercises, elapsed, loadAndSelect, prefs.session]);
 
   return (
     <View style={[styles.container, { paddingTop: topPad }]}>
@@ -486,6 +494,26 @@ export default function SessionScreen() {
               })()}
             </View>
 
+            {phase === "idle" && sessionGroups.length > 0 && (() => {
+              const totalSecs = sessionGroups.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0);
+              return (
+                <View style={styles.summaryRow}>
+                  <View style={styles.summaryChip}>
+                    <Feather name="layers" size={13} color={C.accent} />
+                    <Text style={styles.summaryChipText}>
+                      {sessionGroups.length} {sessionGroups.length === 1 ? "session" : "sessions"}
+                    </Text>
+                  </View>
+                  {totalSecs > 0 && (
+                    <View style={styles.summaryChip}>
+                      <Feather name="clock" size={13} color={C.accent} />
+                      <Text style={styles.summaryChipText}>{formatDuration(totalSecs)} total</Text>
+                    </View>
+                  )}
+                </View>
+              );
+            })()}
+
             {phase === "idle" && (
               <View style={styles.logSection}>
                 <View style={styles.logSectionHeader}>
@@ -503,6 +531,9 @@ export default function SessionScreen() {
                       <View style={styles.logGroupHeader}>
                         <Feather name="clock" size={11} color={C.accent} />
                         <Text style={styles.logGroupTime}>{formatTime(session.timestamp)}</Text>
+                        {(session.durationSeconds ?? 0) > 0 && (
+                          <Text style={styles.logGroupDuration}>· {formatDuration(session.durationSeconds)}</Text>
+                        )}
                       </View>
                       <View style={styles.logGroupRows}>
                         {session.entries.map(({ type, value }) => {
@@ -720,6 +751,34 @@ const styles = StyleSheet.create({
   },
   savedText: { color: C.text, fontSize: 20, fontWeight: "700" },
   bannerSub: { color: C.dim, fontSize: 13 },
+  summaryRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 20,
+  },
+  summaryChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: C.accentDim,
+    borderWidth: 1,
+    borderColor: C.accentBorder,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    flex: 1,
+    justifyContent: "center",
+  },
+  summaryChipText: {
+    color: C.accent,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  logGroupDuration: {
+    color: C.dim,
+    fontSize: 11,
+    fontWeight: "500",
+  },
   logSection: {
     marginTop: 28,
     backgroundColor: C.surface,
