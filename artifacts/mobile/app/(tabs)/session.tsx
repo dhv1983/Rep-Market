@@ -245,13 +245,15 @@ export default function SessionScreen() {
         .map((e) => `${next[e.type]} ${e.unitLabel} ${e.label}`)
         .join(" · ");
       scheduleSessionReminder(prefs.session, summary);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setSaved(true);
-      setTimeout(async () => {
-        setSaved(false);
-        setPhase("idle");
-        await loadAndSelect();
-      }, 1800);
+      setTimeout(() => {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setSaved(true);
+        setTimeout(async () => {
+          setSaved(false);
+          setPhase("idle");
+          await loadAndSelect();
+        }, 1800);
+      }, 500);
     }
   }, [savedValues, exercises, logExercise, loadAndSelect, prefs.session]);
 
