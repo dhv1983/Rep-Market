@@ -42,6 +42,7 @@ const C = {
 const SNOOZE_KEY = "repmarket_snooze";
 const SNOOZE_DURATION = 60 * 60 * 1000;
 const SESSIONS_LOG_KEY = "repmarket_sessions_log";
+const NEXT_SESSION_KEY = "repmarket_next_session_ts";
 
 const EXERCISE_META = Object.fromEntries(EXERCISES.map((e) => [e.type, e]));
 
@@ -67,6 +68,18 @@ function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
   return s > 0 ? `${m}min ${s}s` : `${m}min`;
+}
+
+function formatCountdown(ms: number): string {
+  if (ms <= 0) return "00:00";
+  const totalSec = Math.floor(ms / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const mm = String(m).padStart(2, "0");
+  const ss = String(s).padStart(2, "0");
+  if (h > 0) return `${String(h).padStart(2, "0")}:${mm}:${ss}`;
+  return `${mm}:${ss}`;
 }
 
 async function getTodaySessions(date: string): Promise<SavedSession[]> {
@@ -174,6 +187,9 @@ export default function SessionScreen() {
   const [saved, setSaved] = useState(false);
   const [sessionGroups, setSessionGroups] = useState<SavedSession[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [nextSessionTs, setNextSessionTs] = useState<number | null>(null);
+  const [countdownMs, setCountdownMs] = useState<number>(0);
+  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const loadAndSelect = useCallback(async () => {
     setLoading(true);
@@ -189,6 +205,14 @@ export default function SessionScreen() {
     setPrefs(activePrefs);
     setExercises(buildSmartSession(allTotals, activeSnoozes, activePrefs));
     setSessionGroups(todaySessions);
+    try {
+      const raw = await AsyncStorage.getItem(NEXT_SESSION_KEY);
+      if (raw) {
+        const ts = parseInt(raw, 10);
+        if (ts > Date.now()) setNextSessionTs(ts);
+        else { await AsyncStorage.removeItem(NEXT_SESSION_KEY); setNextSessionTs(null); }
+      }
+    } catch {}
     setLoading(false);
   }, []);
 
@@ -205,6 +229,25 @@ export default function SessionScreen() {
     }
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [phase]);
+
+  useEffect(() => {
+    if (countdownRef.current) clearInterval(countdownRef.current);
+    if (!nextSessionTs) { setCountdownMs(0); return; }
+    const tick = () => {
+      const remaining = nextSessionTs - Date.now();
+      if (remaining <= 0) {
+        setCountdownMs(0);
+        setNextSessionTs(null);
+        AsyncStorage.removeItem(NEXT_SESSION_KEY);
+        if (countdownRef.current) clearInterval(countdownRef.current);
+      } else {
+        setCountdownMs(remaining);
+      }
+    };
+    tick();
+    countdownRef.current = setInterval(tick, 1000);
+    return () => { if (countdownRef.current) clearInterval(countdownRef.current); };
+  }, [nextSessionTs]);
 
   const handleShuffleExercise = useCallback((groupIndex: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -239,6 +282,8 @@ export default function SessionScreen() {
 
   const handleStart = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setNextSessionTs(null);
+    AsyncStorage.removeItem(NEXT_SESSION_KEY);
     setPhase("active");
   }, []);
 
@@ -264,6 +309,9 @@ export default function SessionScreen() {
       .map((e) => `${savedValues[e.type]} ${e.unitLabel} ${e.label}`)
       .join(" · ");
     scheduleSessionReminder(prefs.session, summary);
+    const nextTs = Date.now() + prefs.session.reminderMinutes * 60 * 1000;
+    await AsyncStorage.setItem(NEXT_SESSION_KEY, nextTs.toString());
+    setNextSessionTs(nextTs);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setSaved(true);
     setTimeout(async () => {
@@ -493,6 +541,16 @@ export default function SessionScreen() {
                 );
               })()}
             </View>
+
+            {phase === "idle" && nextSessionTs !== null && countdownMs > 0 && (
+              <View style={styles.countdownCard}>
+                <View style={styles.countdownLeft}>
+                  <Feather name="bell" size={14} color={C.accent} />
+                  <Text style={styles.countdownLabel}>Next session in</Text>
+                </View>
+                <Text style={styles.countdownValue}>{formatCountdown(countdownMs)}</Text>
+              </View>
+            )}
 
             {phase === "idle" && sessionGroups.length > 0 && (() => {
               const totalSecs = sessionGroups.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0);
@@ -751,6 +809,34 @@ const styles = StyleSheet.create({
   },
   savedText: { color: C.text, fontSize: 20, fontWeight: "700" },
   bannerSub: { color: C.dim, fontSize: 13 },
+  countdownCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: C.accentDim,
+    borderWidth: 1,
+    borderColor: C.accentBorder,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginTop: 16,
+  },
+  countdownLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  countdownLabel: {
+    color: C.accent,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  countdownValue: {
+    color: C.accent,
+    fontSize: 24,
+    fontWeight: "800",
+    letterSpacing: 1,
+  },
   summaryRow: {
     flexDirection: "row",
     gap: 10,
