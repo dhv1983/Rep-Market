@@ -15,6 +15,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppProvider } from "@/context/AppContext";
+import { loadPreferences } from "@/storage/preferences";
+import { scheduleDailyNotifications } from "@/utils/notifications";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -48,6 +50,12 @@ export default function RootLayout() {
       SplashScreen.hideAsync();
     }
   }, [fontsLoaded, fontError]);
+
+  useEffect(() => {
+    loadPreferences().then((prefs) => {
+      scheduleDailyNotifications(prefs.session);
+    });
+  }, []);
 
   if (!fontsLoaded && !fontError) return null;
 

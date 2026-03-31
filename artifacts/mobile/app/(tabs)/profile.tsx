@@ -23,7 +23,7 @@ import {
   toggleDisabled,
   updateSessionSettings,
 } from "@/storage/preferences";
-import { requestNotificationPermission } from "@/utils/notifications";
+import { requestNotificationPermission, scheduleDailyNotifications } from "@/utils/notifications";
 
 const C = {
   bg: "#020617",
@@ -133,6 +133,7 @@ export default function ProfileScreen() {
   const saveSession = useCallback(async (patch: Partial<SessionSettings>) => {
     const updated = await updateSessionSettings(patch);
     setPrefs(updated);
+    scheduleDailyNotifications(updated.session);
   }, []);
 
   const handleRequestPermission = useCallback(async () => {
