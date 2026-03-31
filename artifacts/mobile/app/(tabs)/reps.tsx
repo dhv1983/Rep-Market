@@ -1,12 +1,14 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
+import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "@/context/AppContext";
@@ -36,11 +38,22 @@ export default function RepsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { selectedDate, totals, yesterdayTotals } = useApp();
+  const [searchQuery, setSearchQuery] = useState("");
 
   const topPadding = Platform.OS === "web" ? 67 : insets.top;
   const bottomPadding = Platform.OS === "web" ? 34 : 0;
 
-  const totalToday = EXERCISES.reduce((sum, e) => sum + (totals[e.type] ?? 0), 0);
+  const query = searchQuery.trim().toLowerCase();
+  const filteredGroups = EXERCISE_GROUPS.map((group) => ({
+    ...group,
+    exercises: group.exercises.filter(
+      (e) =>
+        !query ||
+        e.label.toLowerCase().includes(query) ||
+        e.muscles.some((m) => m.toLowerCase().includes(query)) ||
+        group.label.toLowerCase().includes(query)
+    ),
+  })).filter((g) => g.exercises.length > 0);
 
   return (
     <View style={[styles.container, { paddingTop: topPadding }]}>
@@ -53,38 +66,64 @@ export default function RepsScreen() {
         </View>
       </View>
 
+      <View style={styles.searchWrapper}>
+        <Feather name="search" size={16} color="#64748b" style={styles.searchIcon} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search exercises, muscles…"
+          placeholderTextColor="#475569"
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          autoCorrect={false}
+          autoCapitalize="none"
+          clearButtonMode="while-editing"
+          returnKeyType="search"
+        />
+        {searchQuery.length > 0 && Platform.OS !== "ios" && (
+          <Feather
+            name="x"
+            size={16}
+            color="#64748b"
+            onPress={() => setSearchQuery("")}
+            style={styles.clearIcon}
+          />
+        )}
+      </View>
+
       <ScrollView
         contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPadding + 100 }]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.summaryBanner}>
-          <Text style={styles.summaryLabel}>Total today</Text>
-          <Text style={styles.summaryValue}>{totalToday}</Text>
-          <Text style={styles.summaryUnit}>reps / sec</Text>
-        </View>
-
-        {EXERCISE_GROUPS.map((group) => (
-          <View key={group.key} style={styles.group}>
-            <View style={styles.groupHeaderRow}>
-              <View style={[styles.groupAccent, { backgroundColor: group.color }]} />
-              <Text style={styles.groupLabel}>{group.label}</Text>
-            </View>
-            {group.exercises.map((exercise) => (
-              <ExerciseCard
-                key={exercise.type}
-                exercise={exercise}
-                total={totals[exercise.type] ?? 0}
-                yesterdayTotal={yesterdayTotals[exercise.type] ?? 0}
-                onInfoPress={() => {
-                  router.push({
-                    pathname: "/detail",
-                    params: { type: exercise.type },
-                  });
-                }}
-              />
-            ))}
+        {filteredGroups.length === 0 ? (
+          <View style={styles.empty}>
+            <Feather name="search" size={28} color="#334155" />
+            <Text style={styles.emptyText}>No exercises found</Text>
           </View>
-        ))}
+        ) : (
+          filteredGroups.map((group) => (
+            <View key={group.key} style={styles.group}>
+              <View style={styles.groupHeaderRow}>
+                <View style={[styles.groupAccent, { backgroundColor: group.color }]} />
+                <Text style={styles.groupLabel}>{group.label}</Text>
+              </View>
+              {group.exercises.map((exercise) => (
+                <ExerciseCard
+                  key={exercise.type}
+                  exercise={exercise}
+                  total={totals[exercise.type] ?? 0}
+                  yesterdayTotal={yesterdayTotals[exercise.type] ?? 0}
+                  onInfoPress={() => {
+                    router.push({
+                      pathname: "/detail",
+                      params: { type: exercise.type },
+                    });
+                  }}
+                />
+              ))}
+            </View>
+          ))
+        )}
       </ScrollView>
     </View>
   );
@@ -115,34 +154,39 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 1,
   },
-  scrollContent: {
-    paddingTop: 16,
-  },
-  summaryBanner: {
+  searchWrapper: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
     marginHorizontal: 16,
-    marginBottom: 8,
+    marginTop: 12,
+    marginBottom: 4,
     backgroundColor: "#0f172a",
     borderRadius: 12,
-    padding: 14,
     borderWidth: 1,
     borderColor: "#1e293b",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
   },
-  summaryLabel: {
-    color: "#64748b",
-    fontSize: 13,
+  searchIcon: { flexShrink: 0 },
+  searchInput: {
     flex: 1,
-  },
-  summaryValue: {
     color: "#f1f5f9",
-    fontSize: 20,
-    fontWeight: "800",
+    fontSize: 15,
+    padding: 0,
   },
-  summaryUnit: {
-    color: "#64748b",
-    fontSize: 13,
+  clearIcon: { flexShrink: 0, padding: 2 },
+  empty: {
+    alignItems: "center",
+    paddingTop: 60,
+    gap: 12,
+  },
+  emptyText: {
+    color: "#475569",
+    fontSize: 14,
+  },
+  scrollContent: {
+    paddingTop: 8,
   },
   group: {
     marginBottom: 4,
