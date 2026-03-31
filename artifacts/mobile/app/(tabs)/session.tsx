@@ -8,7 +8,6 @@ import {
   StatusBar,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
@@ -19,6 +18,8 @@ import { EXERCISE_GROUPS, EXERCISES, ExerciseMeta } from "@/types/exercise";
 import { getTodayTotalsForTypes } from "@/storage/db";
 import { Preferences, loadPreferences } from "@/storage/preferences";
 import { scheduleSessionReminder } from "@/utils/notifications";
+import { SliderInput } from "@/components/SliderInput";
+import { StopwatchInput } from "@/components/StopwatchInput";
 
 const C = {
   bg: "#020617",
@@ -126,7 +127,7 @@ export default function SessionScreen() {
   const [prefs, setPrefs] = useState<Preferences>({ favorites: {}, disabled: {} });
   const [loading, setLoading] = useState(true);
   const [elapsed, setElapsed] = useState(0);
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [savedValues, setSavedValues] = useState<Record<string, number>>({});
   const [saved, setSaved] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -196,41 +197,30 @@ export default function SessionScreen() {
 
   const handleEnd = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const initial: Record<string, string> = {};
-    exercises.forEach((e) => { initial[e.type] = ""; });
-    setValues(initial);
+    setSavedValues({});
     setPhase("logging");
-  }, [exercises]);
+  }, []);
 
-  const handleSave = useCallback(async () => {
-    for (const e of exercises) {
-      const raw = parseInt(values[e.type] || "0", 10);
-      const v = isNaN(raw) ? 0 : raw;
-      if (v > 0) await logExercise(e.type, v);
-    }
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-
-    const summary = exercises
-      .map((e) => {
-        const v = parseInt(values[e.type] || "0", 10);
-        return v > 0 ? `${v} ${e.unitLabel} ${e.label}` : null;
-      })
-      .filter(Boolean)
-      .join(" · ");
-    scheduleSessionReminder(prefs.session, summary);
-
-    setSaved(true);
-    setTimeout(async () => {
-      setSaved(false);
-      setPhase("idle");
-      await loadAndSelect();
-    }, 1800);
-  }, [exercises, values, logExercise, loadAndSelect, prefs.session]);
-
-  const allFilled = exercises.every((e) => {
-    const v = parseInt(values[e.type] || "0", 10);
-    return !isNaN(v) && v > 0;
-  });
+  const handleExerciseSave = useCallback(async (type: string, value: number) => {
+    await logExercise(type as any, value);
+    setSavedValues((prev) => {
+      const next = { ...prev, [type]: value };
+      if (exercises.every((e) => (next[e.type] ?? 0) > 0)) {
+        const summary = exercises
+          .map((e) => `${next[e.type]} ${e.unitLabel} ${e.label}`)
+          .join(" · ");
+        scheduleSessionReminder(prefs.session, summary);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setSaved(true);
+        setTimeout(async () => {
+          setSaved(false);
+          setPhase("idle");
+          await loadAndSelect();
+        }, 1800);
+      }
+      return next;
+    });
+  }, [exercises, logExercise, loadAndSelect, prefs.session]);
 
   return (
     <View style={[styles.container, { paddingTop: topPad }]}>
@@ -281,6 +271,8 @@ export default function SessionScreen() {
                 const canSnooze = groupHasAlternatives && !isSnoozed && phase === "idle";
                 const canShuffle = groupHasAlternatives && !isSnoozed && phase === "idle";
 
+                const isExSaved = (savedValues[ex.type] ?? 0) > 0;
+
                 return (
                   <View
                     key={ex.type}
@@ -288,83 +280,113 @@ export default function SessionScreen() {
                       styles.exCard,
                       isSnoozed && styles.exCardSnoozed,
                       phase === "active" && styles.exCardActive,
+                      isExSaved && styles.exCardSaved,
                     ]}
                   >
-                    <View style={styles.exLeft}>
-                      <View style={[styles.exIconCircle, { backgroundColor: `${ex.color}20` }]}>
-                        <Text style={[styles.exEmoji, isSnoozed && { opacity: 0.45 }]}>
-                          {ex.emoji}
-                        </Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <View style={styles.exTopRow}>
-                          <Text style={[styles.groupTag, { color: isSnoozed ? C.dim : group.color }]}>
-                            {group.label}
+                    <View style={styles.exCardRow}>
+                      <View style={styles.exLeft}>
+                        <View style={[styles.exIconCircle, { backgroundColor: `${ex.color}20` }]}>
+                          <Text style={[styles.exEmoji, isSnoozed && { opacity: 0.45 }]}>
+                            {ex.emoji}
                           </Text>
-                          {isSnoozed ? (
-                            <View style={styles.snoozeBadge}>
-                              <Feather name="moon" size={9} color={C.snooze} />
-                              <Text style={styles.snoozeText}>
-                                SNOOZED · {formatRemaining(snoozes[ex.type])}
-                              </Text>
-                            </View>
-                          ) : isBehind ? (
-                            <View style={styles.behindBadge}>
-                              <Feather name="trending-up" size={9} color={C.warn} />
-                              <Text style={styles.behindText}>NEEDS WORK</Text>
-                            </View>
-                          ) : todayTotal === 0 ? (
-                            <View style={styles.zeroBadge}>
-                              <Text style={styles.zeroText}>NOT DONE TODAY</Text>
-                            </View>
-                          ) : null}
                         </View>
-                        <Text style={[styles.exName, isSnoozed && { color: C.dim }]}>
-                          {ex.label}
-                        </Text>
-                        <Text style={styles.exUnit}>
-                          {todayTotal > 0
-                            ? `${todayTotal} ${ex.unitLabel} today`
-                            : `0 ${ex.unitLabel} today`}
-                        </Text>
+                        <View style={{ flex: 1 }}>
+                          <View style={styles.exTopRow}>
+                            <Text style={[styles.groupTag, { color: isSnoozed ? C.dim : group.color }]}>
+                              {group.label}
+                            </Text>
+                            {isSnoozed ? (
+                              <View style={styles.snoozeBadge}>
+                                <Feather name="moon" size={9} color={C.snooze} />
+                                <Text style={styles.snoozeText}>
+                                  SNOOZED · {formatRemaining(snoozes[ex.type])}
+                                </Text>
+                              </View>
+                            ) : isBehind ? (
+                              <View style={styles.behindBadge}>
+                                <Feather name="trending-up" size={9} color={C.warn} />
+                                <Text style={styles.behindText}>NEEDS WORK</Text>
+                              </View>
+                            ) : todayTotal === 0 ? (
+                              <View style={styles.zeroBadge}>
+                                <Text style={styles.zeroText}>NOT DONE TODAY</Text>
+                              </View>
+                            ) : null}
+                          </View>
+                          <Text style={[styles.exName, isSnoozed && { color: C.dim }]}>
+                            {ex.label}
+                          </Text>
+                          <Text style={styles.exUnit}>
+                            {todayTotal > 0
+                              ? `${todayTotal} ${ex.unitLabel} today`
+                              : `0 ${ex.unitLabel} today`}
+                          </Text>
+                        </View>
                       </View>
+
+                      {phase === "idle" && (
+                        isSnoozed ? (
+                          <Pressable
+                            onPress={() => handleUnsnooze(ex)}
+                            hitSlop={10}
+                            style={({ pressed }) => [styles.iconBtn, styles.snoozeBtnActive, { opacity: pressed ? 0.6 : 1 }]}
+                          >
+                            <Feather name="x" size={13} color={C.snooze} />
+                          </Pressable>
+                        ) : (
+                          <View style={styles.cardActions}>
+                            {canShuffle && (
+                              <Pressable
+                                onPress={() => handleShuffleExercise(i)}
+                                hitSlop={10}
+                                style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.6 : 1 }]}
+                              >
+                                <Feather name="refresh-cw" size={14} color={C.dim} />
+                              </Pressable>
+                            )}
+                            {canSnooze && (
+                              <Pressable
+                                onPress={() => handleSnooze(ex)}
+                                hitSlop={10}
+                                style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.6 : 1 }]}
+                              >
+                                <Feather name="moon" size={14} color={C.dim} />
+                              </Pressable>
+                            )}
+                          </View>
+                        )
+                      )}
+
+                      {phase === "active" && (
+                        <View style={[styles.activeDot, { backgroundColor: ex.color }]} />
+                      )}
+
+                      {phase === "logging" && isExSaved && (
+                        <View style={styles.exSavedBadge}>
+                          <Feather name="check" size={13} color={C.accent} />
+                          <Text style={styles.exSavedText}>
+                            {savedValues[ex.type]} {ex.unitLabel}
+                          </Text>
+                        </View>
+                      )}
                     </View>
 
-                    {phase === "idle" && (
-                      isSnoozed ? (
-                        <Pressable
-                          onPress={() => handleUnsnooze(ex)}
-                          hitSlop={10}
-                          style={({ pressed }) => [styles.iconBtn, styles.snoozeBtnActive, { opacity: pressed ? 0.6 : 1 }]}
-                        >
-                          <Feather name="x" size={13} color={C.snooze} />
-                        </Pressable>
-                      ) : (
-                        <View style={styles.cardActions}>
-                          {canShuffle && (
-                            <Pressable
-                              onPress={() => handleShuffleExercise(i)}
-                              hitSlop={10}
-                              style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.6 : 1 }]}
-                            >
-                              <Feather name="refresh-cw" size={14} color={C.dim} />
-                            </Pressable>
-                          )}
-                          {canSnooze && (
-                            <Pressable
-                              onPress={() => handleSnooze(ex)}
-                              hitSlop={10}
-                              style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.6 : 1 }]}
-                            >
-                              <Feather name="moon" size={14} color={C.dim} />
-                            </Pressable>
-                          )}
-                        </View>
-                      )
-                    )}
-
-                    {phase === "active" && (
-                      <View style={[styles.activeDot, { backgroundColor: ex.color }]} />
+                    {phase === "logging" && !isExSaved && (
+                      <View style={styles.exInputSection}>
+                        <View style={styles.exDivider} />
+                        {ex.inputType === "stopwatch" ? (
+                          <StopwatchInput
+                            onSave={(v) => handleExerciseSave(ex.type, v)}
+                            color={ex.color}
+                          />
+                        ) : (
+                          <SliderInput
+                            onSave={(v) => handleExerciseSave(ex.type, v)}
+                            unitLabel={ex.unitLabel}
+                            color={ex.color}
+                          />
+                        )}
+                      </View>
                     )}
                   </View>
                 );
@@ -378,54 +400,6 @@ export default function SessionScreen() {
                   The least-done exercise from each group is auto-selected. Tap{" "}
                   <Feather name="moon" size={11} color={C.dim} /> to snooze one for 1 hour.
                 </Text>
-              </View>
-            )}
-
-            {phase === "logging" && (
-              <View style={styles.logSection}>
-                <Text style={styles.logTitle}>How many did you do?</Text>
-                {exercises.map((ex) => (
-                  <View key={ex.type} style={styles.logRow}>
-                    <View style={styles.logLeft}>
-                      <Text style={styles.logEmoji}>{ex.emoji}</Text>
-                      <Text style={styles.logLabel}>{ex.label}</Text>
-                    </View>
-                    <View style={styles.logInputWrap}>
-                      <Pressable
-                        onPress={() => {
-                          const cur = parseInt(values[ex.type] || "0", 10);
-                          if (cur > 0) setValues((v) => ({ ...v, [ex.type]: String(cur - 1) }));
-                        }}
-                        style={styles.logStepper}
-                      >
-                        <Feather name="minus" size={16} color={C.muted} />
-                      </Pressable>
-                      <TextInput
-                        style={[styles.logInput, { borderColor: ex.color + "60" }]}
-                        keyboardType="number-pad"
-                        value={values[ex.type]}
-                        onChangeText={(t) =>
-                          setValues((v) => ({ ...v, [ex.type]: t.replace(/[^0-9]/g, "") }))
-                        }
-                        placeholder="0"
-                        placeholderTextColor={C.dim}
-                        maxLength={4}
-                      />
-                      <Pressable
-                        onPress={() => {
-                          const cur = parseInt(values[ex.type] || "0", 10);
-                          setValues((v) => ({ ...v, [ex.type]: String(isNaN(cur) ? 1 : cur + 1) }));
-                        }}
-                        style={styles.logStepper}
-                      >
-                        <Feather name="plus" size={16} color={C.muted} />
-                      </Pressable>
-                      <Text style={[styles.logUnit, { color: ex.color }]}>
-                        {ex.unitLabel}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
               </View>
             )}
 
@@ -449,18 +423,11 @@ export default function SessionScreen() {
                 </Pressable>
               )}
               {phase === "logging" && (
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.saveBtn,
-                    !allFilled && styles.saveBtnDisabled,
-                    { opacity: pressed ? 0.85 : 1 },
-                  ]}
-                  onPress={handleSave}
-                  disabled={!allFilled}
-                >
-                  <Feather name="check" size={18} color="#fff" />
-                  <Text style={styles.btnText}>Save Session</Text>
-                </Pressable>
+                <View style={styles.logProgress}>
+                  <Text style={styles.logProgressText}>
+                    {exercises.filter((e) => (savedValues[e.type] ?? 0) > 0).length} / {exercises.length} logged
+                  </Text>
+                </View>
               )}
             </View>
           </>
@@ -502,17 +469,42 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: C.border,
+    overflow: "hidden",
+  },
+  exCardRow: {
     padding: 14,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
   exCardActive: { borderColor: "rgba(16,185,129,0.3)" },
+  exCardSaved: { borderColor: "rgba(16,185,129,0.4)" },
   exCardSnoozed: {
     borderColor: C.snoozeBorder,
     backgroundColor: C.snoozeDim,
     opacity: 0.75,
   },
+  exInputSection: {
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+  },
+  exDivider: {
+    height: 1,
+    backgroundColor: C.elevated,
+    marginBottom: 12,
+  },
+  exSavedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "rgba(16,185,129,0.1)",
+    borderWidth: 1,
+    borderColor: "rgba(16,185,129,0.3)",
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  exSavedText: { color: C.accent, fontSize: 13, fontWeight: "700" },
   exLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
   exIconCircle: {
     width: 44,
@@ -587,59 +579,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   balanceText: { color: C.dim, fontSize: 12, flex: 1, lineHeight: 17 },
-  logSection: {
-    marginTop: 20,
-    backgroundColor: C.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: C.border,
-    overflow: "hidden",
-  },
-  logTitle: {
-    color: C.muted,
-    fontSize: 12,
-    fontWeight: "600",
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    padding: 14,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-  },
-  logRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: C.elevated,
-  },
-  logLeft: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1 },
-  logEmoji: { fontSize: 20 },
-  logLabel: { color: C.text, fontSize: 15, fontWeight: "600" },
-  logInputWrap: { flexDirection: "row", alignItems: "center", gap: 6 },
-  logStepper: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: C.elevated,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logInput: {
-    width: 52,
-    height: 36,
-    borderRadius: 8,
-    borderWidth: 1,
-    backgroundColor: C.elevated,
-    color: C.text,
-    fontSize: 16,
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  logUnit: { fontSize: 12, fontWeight: "600", minWidth: 28 },
   cta: { marginTop: 24 },
+  logProgress: {
+    alignItems: "center",
+    paddingVertical: 12,
+  },
+  logProgressText: {
+    color: C.dim,
+    fontSize: 13,
+    fontWeight: "600",
+    letterSpacing: 0.5,
+  },
   startBtn: {
     backgroundColor: C.accent,
     borderRadius: 14,
@@ -658,16 +608,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 10,
   },
-  saveBtn: {
-    backgroundColor: C.accent,
-    borderRadius: 14,
-    paddingVertical: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
-  saveBtnDisabled: { opacity: 0.4 },
   btnText: { color: "#fff", fontSize: 16, fontWeight: "700" },
   banner: {
     alignItems: "center",
