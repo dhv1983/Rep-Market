@@ -17,6 +17,7 @@ import { EXERCISE_GROUPS } from "@/types/exercise";
 import { ExerciseCard } from "@/components/ExerciseCard";
 
 type FilterKey = "all" | "upper" | "lower" | "core";
+type SortKey = "alpha" | "reps";
 
 const FILTERS: { key: FilterKey; label: string }[] = [
   { key: "all", label: "All" },
@@ -40,6 +41,7 @@ export default function RepsScreen() {
   const { selectedDate, totals, yesterdayTotals } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState<FilterKey>("all");
+  const [sortKey, setSortKey] = useState<SortKey>("alpha");
 
   const topPadding = Platform.OS === "web" ? 67 : insets.top;
   const bottomPadding = Platform.OS === "web" ? 34 : 0;
@@ -50,14 +52,19 @@ export default function RepsScreen() {
     group.exercises.map((e) => ({ ...e, groupKey: group.key }))
   );
 
-  const filteredExercises = allExercises.filter((e) => {
-    const matchesGroup = activeFilter === "all" || e.groupKey === activeFilter;
-    const matchesQuery =
-      !query ||
-      e.label.toLowerCase().includes(query) ||
-      e.muscles.some((m) => m.toLowerCase().includes(query));
-    return matchesGroup && matchesQuery;
-  });
+  const filteredExercises = allExercises
+    .filter((e) => {
+      const matchesGroup = activeFilter === "all" || e.groupKey === activeFilter;
+      const matchesQuery =
+        !query ||
+        e.label.toLowerCase().includes(query) ||
+        e.muscles.some((m) => m.toLowerCase().includes(query));
+      return matchesGroup && matchesQuery;
+    })
+    .sort((a, b) => {
+      if (sortKey === "alpha") return a.label.localeCompare(b.label);
+      return (totals[b.type] ?? 0) - (totals[a.type] ?? 0);
+    });
 
   return (
     <View style={[styles.container, { paddingTop: topPadding }]}>
@@ -94,20 +101,35 @@ export default function RepsScreen() {
       </View>
 
       <View style={styles.filtersRow}>
-        {FILTERS.map((f) => {
-          const active = activeFilter === f.key;
-          return (
-            <Pressable
-              key={f.key}
-              style={[styles.chip, active && styles.chipActive]}
-              onPress={() => setActiveFilter(f.key)}
-            >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                {f.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+        <View style={styles.chipsGroup}>
+          {FILTERS.map((f) => {
+            const active = activeFilter === f.key;
+            return (
+              <Pressable
+                key={f.key}
+                style={[styles.chip, active && styles.chipActive]}
+                onPress={() => setActiveFilter(f.key)}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                  {f.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Pressable
+          style={styles.sortBtn}
+          onPress={() => setSortKey((s) => (s === "alpha" ? "reps" : "alpha"))}
+        >
+          <Feather
+            name={sortKey === "alpha" ? "type" : "bar-chart-2"}
+            size={14}
+            color={sortKey !== "alpha" ? "#10b981" : "#64748b"}
+          />
+          <Text style={[styles.sortBtnText, sortKey !== "alpha" && styles.sortBtnTextActive]}>
+            {sortKey === "alpha" ? "A–Z" : "Reps"}
+          </Text>
+        </Pressable>
       </View>
 
       <ScrollView
@@ -188,9 +210,35 @@ const styles = StyleSheet.create({
   },
   filtersRow: {
     flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: 16,
     paddingVertical: 10,
     gap: 8,
+  },
+  chipsGroup: {
+    flexDirection: "row",
+    gap: 8,
+    flex: 1,
+    flexWrap: "wrap",
+  },
+  sortBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: "#0f172a",
+    borderWidth: 1,
+    borderColor: "#1e293b",
+  },
+  sortBtnText: {
+    color: "#64748b",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  sortBtnTextActive: {
+    color: "#10b981",
   },
   chip: {
     paddingHorizontal: 14,
