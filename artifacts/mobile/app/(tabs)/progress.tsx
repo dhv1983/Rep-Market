@@ -72,6 +72,25 @@ function formatTime(ts: number): string {
   return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+const HEAT_COLORS = [
+  "transparent",
+  "rgba(16,185,129,0.14)",
+  "rgba(16,185,129,0.30)",
+  "rgba(16,185,129,0.50)",
+  "rgba(16,185,129,0.70)",
+  "rgba(16,185,129,0.90)",
+];
+
+function getHeatLevel(value: number, max: number): number {
+  if (value <= 0 || max <= 0) return 0;
+  const ratio = value / max;
+  if (ratio <= 0.2) return 1;
+  if (ratio <= 0.4) return 2;
+  if (ratio <= 0.6) return 3;
+  if (ratio <= 0.8) return 4;
+  return 5;
+}
+
 const MONTH_NAMES = [
   "January","February","March","April","May","June",
   "July","August","September","October","November","December",
@@ -100,7 +119,7 @@ export default function ProgressScreen() {
   const [viewYear, setViewYear] = useState(now.getFullYear());
   const [viewMonth, setViewMonth] = useState(now.getMonth());
   const [selectedDate, setSelectedDate] = useState<string>(todayString());
-  const [activityMap, setActivityMap] = useState<Record<string, boolean>>({});
+  const [activityMap, setActivityMap] = useState<Record<string, number>>({});
   const [sessions, setSessions] = useState<SavedSession[]>([]);
   const [groupData, setGroupData] = useState<
     { groupKey: string; exercises: { meta: ExerciseMeta; total: number }[] }[]
@@ -110,13 +129,14 @@ export default function ProgressScreen() {
   const loadMonthActivity = useCallback(async (year: number, month: number) => {
     const dates = buildMonthDates(year, month);
     const totals = await getActivityForDates(dates);
-    const map: Record<string, boolean> = {};
-    dates.forEach((d) => { map[d] = (totals[d] ?? 0) > 0; });
-    // Also check sessions log for any activity
+    const map: Record<string, number> = {};
+    dates.forEach((d) => { map[d] = totals[d] ?? 0; });
     try {
       const raw = await AsyncStorage.getItem(SESSIONS_LOG_KEY);
       const all: SavedSession[] = raw ? JSON.parse(raw) : [];
-      all.forEach((s) => { if (dates.includes(s.date)) map[s.date] = true; });
+      all.forEach((s) => {
+        if (dates.includes(s.date) && map[s.date] === 0) map[s.date] = 1;
+      });
     } catch {}
     setActivityMap(map);
   }, []);
@@ -183,6 +203,7 @@ export default function ProgressScreen() {
   const today = todayString();
   const daysInMonth = getDaysInMonth(viewYear, viewMonth);
   const startOffset = getStartDayOfWeek(viewYear, viewMonth);
+  const monthMax = Math.max(...Object.values(activityMap).filter((v) => v > 0), 1);
 
   const cells: (string | null)[] = [
     ...Array(startOffset).fill(null),
@@ -237,13 +258,15 @@ export default function ProgressScreen() {
               if (!date) return <View key={`empty-${idx}`} style={styles.cell} />;
               const isToday = date === today;
               const isSelected = date === selectedDate;
-              const hasActivity = !!activityMap[date];
+              const val = activityMap[date] ?? 0;
+              const level = getHeatLevel(val, monthMax);
+              const heatBg = HEAT_COLORS[level];
               return (
                 <Pressable
                   key={date}
                   style={[
                     styles.cell,
-                    isSelected && styles.cellSelected,
+                    { backgroundColor: isSelected ? C.accent : heatBg },
                     isToday && !isSelected && styles.cellToday,
                   ]}
                   onPress={() => setSelectedDate(date)}
@@ -253,16 +276,29 @@ export default function ProgressScreen() {
                       styles.cellText,
                       isSelected && styles.cellTextSelected,
                       isToday && !isSelected && styles.cellTextToday,
+                      !isSelected && level >= 4 && styles.cellTextHot,
                     ]}
                   >
                     {parseInt(date.split("-")[2], 10)}
                   </Text>
-                  {hasActivity && (
-                    <View style={[styles.dot, isSelected && styles.dotSelected]} />
-                  )}
                 </Pressable>
               );
             })}
+          </View>
+
+          {/* Heatmap legend */}
+          <View style={styles.legend}>
+            <Text style={styles.legendLabel}>Less</Text>
+            {HEAT_COLORS.map((color, i) => (
+              <View
+                key={i}
+                style={[
+                  styles.legendDot,
+                  { backgroundColor: i === 0 ? C.elevated : color },
+                ]}
+              />
+            ))}
+            <Text style={styles.legendLabel}>More</Text>
           </View>
         </View>
 
@@ -424,8 +460,20 @@ const styles = StyleSheet.create({
   cellText: { fontSize: 13, fontWeight: "500", color: C.dimMid },
   cellTextSelected: { color: "#020617", fontWeight: "800" },
   cellTextToday: { color: C.accent, fontWeight: "700" },
-  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: C.accent },
-  dotSelected: { backgroundColor: "#020617" },
+  cellTextHot: { color: "#f1f5f9", fontWeight: "700" },
+  legend: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 5,
+    marginTop: 12,
+  },
+  legendLabel: { fontSize: 10, color: C.dim, fontWeight: "500" },
+  legendDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 4,
+  },
 
   detailSection: { marginTop: 20 },
   detailTitle: {
