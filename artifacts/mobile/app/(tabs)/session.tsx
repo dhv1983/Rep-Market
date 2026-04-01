@@ -659,21 +659,6 @@ export default function SessionScreen() {
               </View>
             )}
 
-            {phase === "active" && (
-              <Pressable
-                style={({ pressed }) => [styles.abandonBtn, { opacity: pressed ? 0.6 : 1 }]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setSavedValues({});
-                  setActiveStep(0);
-                  setPhase("equipment");
-                }}
-              >
-                <Feather name="x" size={13} color={C.dim} />
-                <Text style={styles.abandonText}>End Session</Text>
-              </Pressable>
-            )}
-
             <View style={styles.cta}>
               {phase === "idle" && (
                 <Pressable
@@ -743,6 +728,21 @@ export default function SessionScreen() {
                 );
               })()}
             </View>
+
+            {phase === "active" && (
+              <Pressable
+                style={({ pressed }) => [styles.abandonBtn, { opacity: pressed ? 0.6 : 1 }]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setSavedValues({});
+                  setActiveStep(0);
+                  setPhase("equipment");
+                }}
+              >
+                <Feather name="x" size={13} color={C.dim} />
+                <Text style={styles.abandonText}>End Session</Text>
+              </Pressable>
+            )}
 
             {phase === "idle" && nextSessionTs !== null && countdownMs > 0 && (
               <View style={styles.countdownCard}>
