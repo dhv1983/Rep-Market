@@ -501,6 +501,7 @@ export default function SessionScreen() {
               const totalSecs = sessionGroups.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0);
               return (
                 <>
+                  <View style={styles.eqDivider} />
                   <View style={styles.summaryRow}>
                     <View style={styles.summaryChip}>
                       <Feather name="layers" size={13} color={C.accent} />
@@ -1020,8 +1021,8 @@ const styles = StyleSheet.create({
   scroll: { paddingTop: 20, paddingHorizontal: 16 },
 
   // ─── Equipment picker ───
-  eqSection: { gap: 24 },
-  eqIntro: { alignItems: "center", gap: 8, paddingVertical: 8 },
+  eqSection: { gap: 16 },
+  eqIntro: { alignItems: "center", gap: 6, paddingVertical: 4 },
   eqIntroTitle: { color: C.text, fontSize: 18, fontWeight: "800", textAlign: "center" },
   eqIntroSub: { color: C.dim, fontSize: 13, textAlign: "center", lineHeight: 19, paddingHorizontal: 16 },
   eqGrid: {
@@ -1063,7 +1064,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   eqCheckLocked: { backgroundColor: C.elevated },
-  eqCta: { marginTop: 4 },
+  eqCta: {},
+  eqDivider: { height: 1, backgroundColor: C.elevated, marginVertical: 4 },
   eqLoadingRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1283,7 +1285,7 @@ const styles = StyleSheet.create({
   countdownLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
   countdownLabel: { color: C.accent, fontSize: 13, fontWeight: "600" },
   countdownValue: { color: C.accent, fontSize: 24, fontWeight: "800", letterSpacing: 1 },
-  summaryRow: { flexDirection: "row", gap: 10, marginTop: 20 },
+  summaryRow: { flexDirection: "row", gap: 10 },
   summaryChip: {
     flexDirection: "row",
     alignItems: "center",
@@ -1300,7 +1302,6 @@ const styles = StyleSheet.create({
   summaryChipText: { color: C.accent, fontSize: 13, fontWeight: "700" },
   logGroupDuration: { color: C.dim, fontSize: 11, fontWeight: "500" },
   logSection: {
-    marginTop: 28,
     backgroundColor: C.surface,
     borderRadius: 14,
     borderWidth: 1,
