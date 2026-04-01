@@ -383,7 +383,7 @@ export default function ProfileScreen() {
                             ))}
                             {condenseEquipment(ex.equipmentOptional).map((label) => (
                               <View key={label} style={styles.equipPillOpt}>
-                                <Text style={styles.equipTextOpt}>+{label}</Text>
+                                <Text style={styles.equipTextOpt}>{label}</Text>
                               </View>
                             ))}
                           </View>
