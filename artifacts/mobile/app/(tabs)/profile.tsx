@@ -46,11 +46,35 @@ const EQUIPMENT_SHORT: Record<Equipment, string> = {
   bodyweight:        "BW",
   hanging_bar:       "Bar",
   dip_bar:           "Dip",
-  single_dumbbell:   "1×DB",
-  double_dumbbell:   "2×DB",
-  single_kettlebell: "1×KB",
-  double_kettlebell: "2×KB",
+  single_dumbbell:   "1xDB",
+  double_dumbbell:   "2xDB",
+  single_kettlebell: "1xKB",
+  double_kettlebell: "2xKB",
 };
+
+function condenseEquipment(items: Equipment[]): string[] {
+  const set = new Set(items);
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (item === "single_dumbbell" || item === "double_dumbbell") {
+      if (set.has("single_dumbbell") && set.has("double_dumbbell")) {
+        if (!seen.has("1|2xDB")) { seen.add("1|2xDB"); result.push("1|2xDB"); }
+      } else {
+        result.push(item === "single_dumbbell" ? "1xDB" : "2xDB");
+      }
+    } else if (item === "single_kettlebell" || item === "double_kettlebell") {
+      if (set.has("single_kettlebell") && set.has("double_kettlebell")) {
+        if (!seen.has("1|2xKB")) { seen.add("1|2xKB"); result.push("1|2xKB"); }
+      } else {
+        result.push(item === "single_kettlebell" ? "1xKB" : "2xKB");
+      }
+    } else {
+      result.push(EQUIPMENT_SHORT[item]);
+    }
+  }
+  return result;
+}
 
 const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const REMINDER_OPTIONS = [15, 30, 45, 60, 90, 120];
@@ -352,14 +376,14 @@ export default function ProfileScreen() {
                             <Text style={styles.exUnit}>{ex.unitLabel}</Text>
                           </View>
                           <View style={styles.equipRow}>
-                            {ex.equipmentNeeded.map((e) => (
-                              <View key={e} style={[styles.equipPill, { backgroundColor: `${ex.color}18`, borderColor: `${ex.color}35` }]}>
-                                <Text style={[styles.equipText, { color: ex.color }]}>{EQUIPMENT_SHORT[e]}</Text>
+                            {condenseEquipment(ex.equipmentNeeded).map((label) => (
+                              <View key={label} style={[styles.equipPill, { backgroundColor: `${ex.color}18`, borderColor: `${ex.color}35` }]}>
+                                <Text style={[styles.equipText, { color: ex.color }]}>{label}</Text>
                               </View>
                             ))}
-                            {ex.equipmentOptional.map((e) => (
-                              <View key={e} style={styles.equipPillOpt}>
-                                <Text style={styles.equipTextOpt}>+{EQUIPMENT_SHORT[e]}</Text>
+                            {condenseEquipment(ex.equipmentOptional).map((label) => (
+                              <View key={label} style={styles.equipPillOpt}>
+                                <Text style={styles.equipTextOpt}>+{label}</Text>
                               </View>
                             ))}
                           </View>
