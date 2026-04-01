@@ -285,6 +285,8 @@ export default function SessionScreen() {
 
   const handleConfirmEquipment = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setSavedValues({});
+    setActiveStep(0);
     setExercises(buildSmartSession(todayTotals, snoozes, prefs, selectedEquipment));
     setPhase("idle");
   }, [todayTotals, snoozes, prefs, selectedEquipment]);
@@ -326,6 +328,7 @@ export default function SessionScreen() {
     setNextSessionTs(null);
     AsyncStorage.removeItem(NEXT_SESSION_KEY);
     setActiveStep(0);
+    setSavedValues({});
     setPhase("active");
   }, []);
 
