@@ -497,14 +497,56 @@ export default function SessionScreen() {
               )}
             </View>
 
-            {sessionGroups.length > 0 && (
-              <View style={styles.eqSessionNote}>
-                <Feather name="layers" size={12} color={C.accent} />
-                <Text style={styles.eqSessionNoteText}>
-                  {sessionGroups.length} session{sessionGroups.length > 1 ? "s" : ""} already logged today
-                </Text>
-              </View>
-            )}
+            {sessionGroups.length > 0 && (() => {
+              const totalSecs = sessionGroups.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0);
+              return (
+                <View style={styles.logSection}>
+                  <View style={styles.logSectionHeader}>
+                    <Feather name="list" size={13} color={C.dim} />
+                    <Text style={styles.logSectionTitle}>TODAY'S SESSIONS</Text>
+                    <View style={{ flex: 1 }} />
+                    <View style={styles.summaryChip}>
+                      <Feather name="layers" size={11} color={C.accent} />
+                      <Text style={styles.summaryChipText}>
+                        {sessionGroups.length}
+                      </Text>
+                    </View>
+                    {totalSecs > 0 && (
+                      <View style={styles.summaryChip}>
+                        <Feather name="clock" size={11} color={C.accent} />
+                        <Text style={styles.summaryChipText}>{formatDuration(totalSecs)}</Text>
+                      </View>
+                    )}
+                  </View>
+                  {sessionGroups.map((session, gi) => (
+                    <View key={session.id} style={[styles.logGroup, gi < sessionGroups.length - 1 && styles.logGroupBorder]}>
+                      <View style={styles.logGroupHeader}>
+                        <Feather name="clock" size={11} color={C.accent} />
+                        <Text style={styles.logGroupTime}>{formatTime(session.timestamp)}</Text>
+                        {(session.durationSeconds ?? 0) > 0 && (
+                          <Text style={styles.logGroupDuration}>· {formatDuration(session.durationSeconds)}</Text>
+                        )}
+                      </View>
+                      <View style={styles.logGroupRows}>
+                        {session.entries.map(({ type, value }) => {
+                          const meta = EXERCISE_META[type];
+                          if (!meta) return null;
+                          return (
+                            <View key={type} style={styles.logRow}>
+                              <Text style={styles.logRowEmoji}>{meta.emoji}</Text>
+                              <Text style={styles.logRowName}>{meta.label}</Text>
+                              <Text style={[styles.logRowValue, { color: meta.color }]}>
+                                {value} {meta.unitLabel}
+                              </Text>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              );
+            })()}
           </View>
         ) : (
           /* ─── IDLE / ACTIVE / LOGGING ─── */
@@ -778,67 +820,6 @@ export default function SessionScreen() {
               </View>
             )}
 
-            {phase === "idle" && sessionGroups.length > 0 && (() => {
-              const totalSecs = sessionGroups.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0);
-              return (
-                <View style={styles.summaryRow}>
-                  <View style={styles.summaryChip}>
-                    <Feather name="layers" size={13} color={C.accent} />
-                    <Text style={styles.summaryChipText}>
-                      {sessionGroups.length} {sessionGroups.length === 1 ? "session" : "sessions"}
-                    </Text>
-                  </View>
-                  {totalSecs > 0 && (
-                    <View style={styles.summaryChip}>
-                      <Feather name="clock" size={13} color={C.accent} />
-                      <Text style={styles.summaryChipText}>{formatDuration(totalSecs)} total</Text>
-                    </View>
-                  )}
-                </View>
-              );
-            })()}
-
-            {phase === "idle" && (
-              <View style={styles.logSection}>
-                <View style={styles.logSectionHeader}>
-                  <Feather name="list" size={13} color={C.dim} />
-                  <Text style={styles.logSectionTitle}>TODAY'S SESSIONS</Text>
-                </View>
-
-                {sessionGroups.length === 0 ? (
-                  <View style={styles.logEmpty}>
-                    <Text style={styles.logEmptyText}>No sessions logged yet today</Text>
-                  </View>
-                ) : (
-                  sessionGroups.map((session, gi) => (
-                    <View key={session.id} style={[styles.logGroup, gi < sessionGroups.length - 1 && styles.logGroupBorder]}>
-                      <View style={styles.logGroupHeader}>
-                        <Feather name="clock" size={11} color={C.accent} />
-                        <Text style={styles.logGroupTime}>{formatTime(session.timestamp)}</Text>
-                        {(session.durationSeconds ?? 0) > 0 && (
-                          <Text style={styles.logGroupDuration}>· {formatDuration(session.durationSeconds)}</Text>
-                        )}
-                      </View>
-                      <View style={styles.logGroupRows}>
-                        {session.entries.map(({ type, value }) => {
-                          const meta = EXERCISE_META[type];
-                          if (!meta) return null;
-                          return (
-                            <View key={type} style={styles.logRow}>
-                              <Text style={styles.logRowEmoji}>{meta.emoji}</Text>
-                              <Text style={styles.logRowName}>{meta.label}</Text>
-                              <Text style={[styles.logRowValue, { color: meta.color }]}>
-                                {value} {meta.unitLabel}
-                              </Text>
-                            </View>
-                          );
-                        })}
-                      </View>
-                    </View>
-                  ))
-                )}
-              </View>
-            )}
           </>
         )}
       </ScrollView>
