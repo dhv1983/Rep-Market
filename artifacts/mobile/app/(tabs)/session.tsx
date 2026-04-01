@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -210,6 +210,7 @@ export default function SessionScreen() {
   const [nextSessionTs, setNextSessionTs] = useState<number | null>(null);
   const [countdownMs, setCountdownMs] = useState<number>(0);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [showAbandonModal, setShowAbandonModal] = useState(false);
 
   // Load all data (without building session)
   const loadData = useCallback(async () => {
@@ -735,22 +736,7 @@ export default function SessionScreen() {
                 style={({ pressed }) => [styles.abandonBtn, { opacity: pressed ? 0.6 : 1 }]}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  Alert.alert(
-                    "End Session?",
-                    "All progress from this session will be lost.",
-                    [
-                      { text: "Keep Going", style: "cancel" },
-                      {
-                        text: "End Session",
-                        style: "destructive",
-                        onPress: () => {
-                          setSavedValues({});
-                          setActiveStep(0);
-                          setPhase("equipment");
-                        },
-                      },
-                    ]
-                  );
+                  setShowAbandonModal(true);
                 }}
               >
                 <Feather name="x" size={13} color={C.dim} />
@@ -832,6 +818,44 @@ export default function SessionScreen() {
           </>
         )}
       </ScrollView>
+
+      <Modal
+        visible={showAbandonModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowAbandonModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalBox}>
+            <View style={styles.modalIconRow}>
+              <Feather name="alert-triangle" size={22} color={C.danger} />
+            </View>
+            <Text style={styles.modalTitle}>End Session?</Text>
+            <Text style={styles.modalMsg}>
+              All progress from this session will be lost.
+            </Text>
+            <View style={styles.modalBtns}>
+              <Pressable
+                style={({ pressed }) => [styles.modalKeep, { opacity: pressed ? 0.8 : 1 }]}
+                onPress={() => setShowAbandonModal(false)}
+              >
+                <Text style={styles.modalKeepText}>Keep Going</Text>
+              </Pressable>
+              <Pressable
+                style={({ pressed }) => [styles.modalEnd, { opacity: pressed ? 0.8 : 1 }]}
+                onPress={() => {
+                  setShowAbandonModal(false);
+                  setSavedValues({});
+                  setActiveStep(0);
+                  setPhase("equipment");
+                }}
+              >
+                <Text style={styles.modalEndText}>End Session</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1184,4 +1208,55 @@ const styles = StyleSheet.create({
   logRowEmoji: { fontSize: 15, width: 22 },
   logRowName: { color: C.muted, fontSize: 13, flex: 1 },
   logRowValue: { fontSize: 13, fontWeight: "700" },
+
+  // ─── Abandon modal ───
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.7)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 32,
+  },
+  modalBox: {
+    backgroundColor: C.surface,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: C.border,
+    padding: 24,
+    width: "100%",
+    alignItems: "center",
+    gap: 12,
+  },
+  modalIconRow: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "rgba(239,68,68,0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  modalTitle: { color: C.text, fontSize: 18, fontWeight: "800" },
+  modalMsg: { color: C.muted, fontSize: 14, textAlign: "center", lineHeight: 20 },
+  modalBtns: { flexDirection: "row", gap: 10, marginTop: 8, width: "100%" },
+  modalKeep: {
+    flex: 1,
+    backgroundColor: C.elevated,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.border,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  modalKeepText: { color: C.text, fontSize: 15, fontWeight: "700" },
+  modalEnd: {
+    flex: 1,
+    backgroundColor: "rgba(239,68,68,0.15)",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(239,68,68,0.35)",
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  modalEndText: { color: C.danger, fontSize: 15, fontWeight: "700" },
 });
