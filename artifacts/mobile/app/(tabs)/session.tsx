@@ -47,6 +47,9 @@ const NEXT_SESSION_KEY = "repmarket_next_session_ts";
 
 const EXERCISE_META = Object.fromEntries(EXERCISES.map((e) => [e.type, e]));
 
+const WEIGHTS_LB = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50];
+const WEIGHTS_KG = [2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32];
+
 const EQUIPMENT_OPTIONS: { id: Equipment; label: string; emoji: string; locked?: boolean }[] = [
   { id: "bodyweight",        label: "Bodyweight",    emoji: "🤸", locked: true },
   { id: "hanging_bar",       label: "Hanging Bar",   emoji: "🏗️" },
@@ -211,6 +214,10 @@ export default function SessionScreen() {
   const [countdownMs, setCountdownMs] = useState<number>(0);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [showAbandonModal, setShowAbandonModal] = useState(false);
+  const [showWeightModal, setShowWeightModal] = useState(false);
+  const [weightUnit, setWeightUnit] = useState<"lb" | "kg">("lb");
+  const [dumbbellWeight, setDumbbellWeight] = useState<number | null>(null);
+  const [kettlebellWeight, setKettlebellWeight] = useState<number | null>(null);
 
   // Load all data (without building session)
   const loadData = useCallback(async () => {
@@ -285,10 +292,27 @@ export default function SessionScreen() {
     });
   }, []);
 
+  const needsDumbbellWeight = selectedEquipment.some(
+    (e) => e === "single_dumbbell" || e === "double_dumbbell"
+  );
+  const needsKettlebellWeight = selectedEquipment.some(
+    (e) => e === "single_kettlebell" || e === "double_kettlebell"
+  );
+
   const handleConfirmEquipment = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setSavedValues({});
     setActiveStep(0);
+    if (needsDumbbellWeight || needsKettlebellWeight) {
+      setShowWeightModal(true);
+      return;
+    }
+    setExercises(buildSmartSession(todayTotals, snoozes, prefs, selectedEquipment));
+    setPhase("idle");
+  }, [todayTotals, snoozes, prefs, selectedEquipment, needsDumbbellWeight, needsKettlebellWeight]);
+
+  const handleConfirmWeight = useCallback(() => {
+    setShowWeightModal(false);
     setExercises(buildSmartSession(todayTotals, snoozes, prefs, selectedEquipment));
     setPhase("idle");
   }, [todayTotals, snoozes, prefs, selectedEquipment]);
@@ -819,6 +843,109 @@ export default function SessionScreen() {
         )}
       </ScrollView>
 
+      {/* ─── Weight picker modal ─── */}
+      <Modal
+        visible={showWeightModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowWeightModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalBox, { gap: 0 }]}>
+            <Text style={[styles.modalTitle, { marginBottom: 4 }]}>Confirm Your Weights</Text>
+            <Text style={[styles.modalMsg, { marginBottom: 16 }]}>
+              Select the weight you'll use for each piece of equipment.
+            </Text>
+
+            {/* Unit toggle */}
+            <View style={styles.unitToggleRow}>
+              {(["lb", "kg"] as const).map((u) => (
+                <Pressable
+                  key={u}
+                  onPress={() => setWeightUnit(u)}
+                  style={[styles.unitBtn, weightUnit === u && styles.unitBtnActive]}
+                >
+                  <Text style={[styles.unitBtnText, weightUnit === u && styles.unitBtnTextActive]}>
+                    {u}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            {/* Dumbbell weight */}
+            {needsDumbbellWeight && (
+              <View style={styles.weightSection}>
+                <Text style={styles.weightSectionLabel}>🏋️  Dumbbells</Text>
+                <View style={styles.weightGrid}>
+                  {(weightUnit === "lb" ? WEIGHTS_LB : WEIGHTS_KG).map((w) => (
+                    <Pressable
+                      key={w}
+                      onPress={() => setDumbbellWeight(w)}
+                      style={[
+                        styles.weightChip,
+                        dumbbellWeight === w && styles.weightChipActive,
+                      ]}
+                    >
+                      <Text style={[
+                        styles.weightChipText,
+                        dumbbellWeight === w && styles.weightChipTextActive,
+                      ]}>
+                        {w}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            )}
+
+            {/* Kettlebell weight */}
+            {needsKettlebellWeight && (
+              <View style={styles.weightSection}>
+                <Text style={styles.weightSectionLabel}>⚫  Kettlebell</Text>
+                <View style={styles.weightGrid}>
+                  {(weightUnit === "lb" ? WEIGHTS_LB : WEIGHTS_KG).map((w) => (
+                    <Pressable
+                      key={w}
+                      onPress={() => setKettlebellWeight(w)}
+                      style={[
+                        styles.weightChip,
+                        kettlebellWeight === w && styles.weightChipActive,
+                      ]}
+                    >
+                      <Text style={[
+                        styles.weightChipText,
+                        kettlebellWeight === w && styles.weightChipTextActive,
+                      ]}>
+                        {w}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            )}
+
+            <View style={[styles.modalBtns, { marginTop: 20 }]}>
+              <Pressable
+                style={({ pressed }) => [styles.modalKeep, { opacity: pressed ? 0.8 : 1 }]}
+                onPress={() => setShowWeightModal(false)}
+              >
+                <Text style={styles.modalKeepText}>Back</Text>
+              </Pressable>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.buildBtn,
+                  { flex: 1, opacity: pressed ? 0.85 : 1 },
+                ]}
+                onPress={handleConfirmWeight}
+              >
+                <Text style={styles.btnText}>Let's Go</Text>
+                <Feather name="arrow-right" size={16} color="#fff" />
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       <Modal
         visible={showAbandonModal}
         transparent
@@ -1208,6 +1335,50 @@ const styles = StyleSheet.create({
   logRowEmoji: { fontSize: 15, width: 22 },
   logRowName: { color: C.muted, fontSize: 13, flex: 1 },
   logRowValue: { fontSize: 13, fontWeight: "700" },
+
+  // ─── Weight picker ───
+  unitToggleRow: {
+    flexDirection: "row",
+    backgroundColor: C.elevated,
+    borderRadius: 10,
+    padding: 3,
+    alignSelf: "center",
+    marginBottom: 20,
+  },
+  unitBtn: {
+    paddingHorizontal: 28,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  unitBtnActive: { backgroundColor: C.accent },
+  unitBtnText: { color: C.dim, fontSize: 14, fontWeight: "700" },
+  unitBtnTextActive: { color: "#fff" },
+  weightSection: { width: "100%", marginBottom: 16 },
+  weightSectionLabel: {
+    color: C.muted,
+    fontSize: 13,
+    fontWeight: "700",
+    marginBottom: 10,
+  },
+  weightGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  weightChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
+    backgroundColor: C.elevated,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  weightChipActive: {
+    backgroundColor: C.accentDim,
+    borderColor: C.accentBorder,
+  },
+  weightChipText: { color: C.muted, fontSize: 14, fontWeight: "600" },
+  weightChipTextActive: { color: C.accent },
 
   // ─── Abandon modal ───
   modalOverlay: {
