@@ -500,23 +500,25 @@ export default function SessionScreen() {
             {sessionGroups.length > 0 && (() => {
               const totalSecs = sessionGroups.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0);
               return (
-                <View style={styles.logSection}>
-                  <View style={styles.logSectionHeader}>
-                    <Feather name="list" size={13} color={C.dim} />
-                    <Text style={styles.logSectionTitle}>TODAY'S SESSIONS</Text>
-                    <View style={{ flex: 1 }} />
+                <>
+                  <View style={styles.summaryRow}>
                     <View style={styles.summaryChip}>
-                      <Feather name="layers" size={11} color={C.accent} />
+                      <Feather name="layers" size={13} color={C.accent} />
                       <Text style={styles.summaryChipText}>
-                        {sessionGroups.length}
+                        {sessionGroups.length} {sessionGroups.length === 1 ? "session" : "sessions"}
                       </Text>
                     </View>
                     {totalSecs > 0 && (
                       <View style={styles.summaryChip}>
-                        <Feather name="clock" size={11} color={C.accent} />
-                        <Text style={styles.summaryChipText}>{formatDuration(totalSecs)}</Text>
+                        <Feather name="clock" size={13} color={C.accent} />
+                        <Text style={styles.summaryChipText}>{formatDuration(totalSecs)} total</Text>
                       </View>
                     )}
+                  </View>
+                <View style={styles.logSection}>
+                  <View style={styles.logSectionHeader}>
+                    <Feather name="list" size={13} color={C.dim} />
+                    <Text style={styles.logSectionTitle}>TODAY'S SESSIONS</Text>
                   </View>
                   {sessionGroups.map((session, gi) => (
                     <View key={session.id} style={[styles.logGroup, gi < sessionGroups.length - 1 && styles.logGroupBorder]}>
@@ -545,6 +547,7 @@ export default function SessionScreen() {
                     </View>
                   ))}
                 </View>
+                </>
               );
             })()}
           </View>
