@@ -347,10 +347,11 @@ export default function ProfileScreen() {
                         </View>
 
                         <View style={styles.exInfo}>
-                          <Text style={[styles.exName, isDisabled && { color: C.dim }]}>{ex.label}</Text>
-                          <View style={styles.equipRow}>
+                          <View style={styles.nameLine}>
+                            <Text style={[styles.exName, isDisabled && { color: C.dim }]}>{ex.label}</Text>
                             <Text style={styles.exUnit}>{ex.unitLabel}</Text>
-                            <Text style={styles.equipDot}>·</Text>
+                          </View>
+                          <View style={styles.equipRow}>
                             {ex.equipmentNeeded.map((e) => (
                               <View key={e} style={[styles.equipPill, { backgroundColor: `${ex.color}18`, borderColor: `${ex.color}35` }]}>
                                 <Text style={[styles.equipText, { color: ex.color }]}>{EQUIPMENT_SHORT[e]}</Text>
@@ -515,6 +516,7 @@ const styles = StyleSheet.create({
   exIconCircle: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   exEmoji: { fontSize: 20 },
   exInfo: { flex: 1 },
+  nameLine: { flexDirection: "row", alignItems: "baseline", gap: 5 },
   exName: { color: C.text, fontSize: 15, fontWeight: "700" },
   exUnit: { color: C.dim, fontSize: 11 },
   equipRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 4, marginTop: 3 },
