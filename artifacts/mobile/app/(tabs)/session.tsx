@@ -1061,9 +1061,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: C.border,
-    paddingHorizontal: 10,
+    paddingHorizontal: 14,
     paddingVertical: 12,
-    width: "31%",
+    width: "47%",
     position: "relative",
   },
   eqChipSelected: {
