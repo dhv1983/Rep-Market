@@ -610,6 +610,16 @@ export default function SessionScreen() {
                           <Text style={styles.exSavedText}>
                             {savedValues[ex.type]} {ex.unitLabel}
                           </Text>
+                          <Pressable
+                            hitSlop={10}
+                            onPress={() => setSavedValues((prev) => {
+                              const next = { ...prev };
+                              delete next[ex.type];
+                              return next;
+                            })}
+                          >
+                            <Feather name="edit-2" size={11} color={C.dim} />
+                          </Pressable>
                         </View>
                       )}
                     </View>
