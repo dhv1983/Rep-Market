@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { ExerciseRecord, ExerciseType } from "@/types/exercise";
+import { Equipment, ExerciseRecord, ExerciseType } from "@/types/exercise";
 
 const RECORDS_KEY = "repmarket_records";
 
@@ -24,7 +24,8 @@ async function saveAllRecords(records: ExerciseRecord[]): Promise<void> {
 export async function addRecord(
   exercise_type: ExerciseType,
   value: number,
-  date: string
+  date: string,
+  extras?: { equipment?: Equipment[]; weight?: number | null; weightUnit?: "lb" | "kg" }
 ): Promise<ExerciseRecord> {
   const records = await getAllRecords();
   const newRecord: ExerciseRecord = {
@@ -33,6 +34,8 @@ export async function addRecord(
     value,
     date,
     timestamp: Date.now(),
+    ...(extras?.equipment ? { equipment: extras.equipment } : {}),
+    ...(extras?.weight != null ? { weight: extras.weight, weightUnit: extras.weightUnit } : {}),
   };
   records.push(newRecord);
   await saveAllRecords(records);

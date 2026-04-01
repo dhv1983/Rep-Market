@@ -24,6 +24,9 @@ export interface ExerciseRecord {
   value: number;
   date: string;
   timestamp: number;
+  equipment?: Equipment[];
+  weight?: number | null;
+  weightUnit?: "lb" | "kg";
 }
 
 export interface ExerciseMeta {

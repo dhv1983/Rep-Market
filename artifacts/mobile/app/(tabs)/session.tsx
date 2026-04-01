@@ -66,13 +66,29 @@ interface SavedSession {
   timestamp: number;
   durationSeconds: number;
   entries: { type: string; value: number }[];
+  equipment?: Equipment[];
+  dumbbellWeight?: number | null;
+  kettlebellWeight?: number | null;
+  weightUnit?: "lb" | "kg";
 }
 
-async function saveSessionLog(entries: { type: string; value: number }[], date: string, durationSeconds: number): Promise<void> {
+async function saveSessionLog(
+  entries: { type: string; value: number }[],
+  date: string,
+  durationSeconds: number,
+  extras?: { equipment?: Equipment[]; dumbbellWeight?: number | null; kettlebellWeight?: number | null; weightUnit?: "lb" | "kg" }
+): Promise<void> {
   try {
     const raw = await AsyncStorage.getItem(SESSIONS_LOG_KEY);
     const all: SavedSession[] = raw ? JSON.parse(raw) : [];
-    all.push({ id: Date.now().toString(), date, timestamp: Date.now(), durationSeconds, entries });
+    all.push({
+      id: Date.now().toString(),
+      date,
+      timestamp: Date.now(),
+      durationSeconds,
+      entries,
+      ...(extras ?? {}),
+    });
     await AsyncStorage.setItem(SESSIONS_LOG_KEY, JSON.stringify(all));
   } catch {}
 }
@@ -370,17 +386,30 @@ export default function SessionScreen() {
   }, []);
 
   const handleExerciseSave = useCallback(async (type: string, value: number) => {
-    await logExercise(type as any, value);
+    const ex = exercises.find((e) => e.type === type);
+    const usesDB = ex && (selectedEquipment.includes("single_dumbbell") || selectedEquipment.includes("double_dumbbell"));
+    const usesKB = ex && (selectedEquipment.includes("single_kettlebell") || selectedEquipment.includes("double_kettlebell"));
+    const weight = usesDB ? dumbbellWeight : usesKB ? kettlebellWeight : null;
+    await logExercise(type as any, value, {
+      equipment: selectedEquipment,
+      weight,
+      weightUnit: weightUnit,
+    });
     const next = { ...savedValues, [type]: value };
     setSavedValues(next);
-  }, [savedValues, logExercise]);
+  }, [savedValues, logExercise, exercises, selectedEquipment, dumbbellWeight, kettlebellWeight, weightUnit]);
 
   const handleFinalSave = useCallback(async () => {
     const today = todayString();
     const entries = exercises
       .filter((e) => (savedValues[e.type] ?? 0) > 0)
       .map((e) => ({ type: e.type, value: savedValues[e.type] }));
-    await saveSessionLog(entries, today, elapsed);
+    await saveSessionLog(entries, today, elapsed, {
+      equipment: selectedEquipment,
+      dumbbellWeight,
+      kettlebellWeight,
+      weightUnit,
+    });
     const summary = exercises
       .map((e) => `${savedValues[e.type]} ${e.unitLabel} ${e.label}`)
       .join(" · ");
@@ -395,7 +424,7 @@ export default function SessionScreen() {
       await loadData();
       setPhase("equipment");
     }, 1800);
-  }, [savedValues, exercises, elapsed, loadData, prefs.session]);
+  }, [savedValues, exercises, elapsed, loadData, prefs.session, selectedEquipment, dumbbellWeight, kettlebellWeight, weightUnit]);
 
   const headerSubtitle =
     phase === "equipment" ? "Choose available equipment" :

@@ -5,7 +5,7 @@ import React, {
   useEffect,
   useState,
 } from "react";
-import { ExerciseType, EXERCISES } from "@/types/exercise";
+import { Equipment, ExerciseType, EXERCISES } from "@/types/exercise";
 import {
   addRecord,
   deleteRecord,
@@ -58,7 +58,7 @@ interface AppContextValue {
   totals: Totals;
   yesterdayTotals: Totals;
   refreshTotals: () => Promise<void>;
-  logExercise: (type: ExerciseType, value: number) => Promise<void>;
+  logExercise: (type: ExerciseType, value: number, extras?: { equipment?: Equipment[]; weight?: number | null; weightUnit?: "lb" | "kg" }) => Promise<void>;
   get7DayTotals: (type: ExerciseType) => Promise<Record<string, number>>;
   getEntriesForDate: (type: ExerciseType, date: string) => Promise<Array<{ id: string; value: number; timestamp: number }>>;
   removeEntry: (id: string) => Promise<void>;
@@ -93,9 +93,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [refreshTotals]);
 
   const logExercise = useCallback(
-    async (type: ExerciseType, value: number) => {
+    async (type: ExerciseType, value: number, extras?: { equipment?: Equipment[]; weight?: number | null; weightUnit?: "lb" | "kg" }) => {
       if (value <= 0) return;
-      await addRecord(type, value, selectedDate);
+      await addRecord(type, value, selectedDate, extras);
       await refreshTotals();
     },
     [selectedDate, refreshTotals]
