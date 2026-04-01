@@ -658,21 +658,41 @@ export default function SessionScreen() {
               )}
               {phase === "active" && (
                 activeStep < exercises.length - 1 ? (
-                  <Pressable
-                    style={({ pressed }) => [styles.nextStepBtn, { opacity: pressed ? 0.85 : 1 }]}
-                    onPress={handleNextStep}
-                  >
-                    <Text style={styles.btnText}>Next Step</Text>
-                    <Feather name="arrow-right" size={18} color="#fff" />
-                  </Pressable>
+                  <View style={styles.stepNavRow}>
+                    {activeStep > 0 ? (
+                      <Pressable
+                        style={({ pressed }) => [styles.backStepBtn, { opacity: pressed ? 0.7 : 1 }]}
+                        onPress={() => setActiveStep((p) => p - 1)}
+                      >
+                        <Feather name="arrow-left" size={18} color={C.dim} />
+                      </Pressable>
+                    ) : null}
+                    <Pressable
+                      style={({ pressed }) => [styles.nextStepBtn, { opacity: pressed ? 0.85 : 1 }]}
+                      onPress={handleNextStep}
+                    >
+                      <Text style={styles.btnText}>Next Step</Text>
+                      <Feather name="arrow-right" size={18} color="#fff" />
+                    </Pressable>
+                  </View>
                 ) : (
-                  <Pressable
-                    style={({ pressed }) => [styles.saveSessionBtn, { opacity: pressed ? 0.85 : 1 }]}
-                    onPress={handleFinalSave}
-                  >
-                    <Feather name="check-circle" size={18} color="#fff" />
-                    <Text style={styles.btnText}>Save Session</Text>
-                  </Pressable>
+                  <View style={styles.stepNavRow}>
+                    {activeStep > 0 && (
+                      <Pressable
+                        style={({ pressed }) => [styles.backStepBtn, { opacity: pressed ? 0.7 : 1 }]}
+                        onPress={() => setActiveStep((p) => p - 1)}
+                      >
+                        <Feather name="arrow-left" size={18} color={C.dim} />
+                      </Pressable>
+                    )}
+                    <Pressable
+                      style={({ pressed }) => [styles.saveSessionBtn, { opacity: pressed ? 0.85 : 1 }]}
+                      onPress={handleFinalSave}
+                    >
+                      <Feather name="check-circle" size={18} color="#fff" />
+                      <Text style={styles.btnText}>Save Session</Text>
+                    </Pressable>
+                  </View>
                 )
               )}
               {phase === "logging" && (() => {
@@ -903,7 +923,22 @@ const styles = StyleSheet.create({
   stepLabel: { color: C.dim, fontSize: 12, fontWeight: "700", letterSpacing: 0.5 },
 
   // ─── Session flow ───
+  stepNavRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  backStepBtn: {
+    backgroundColor: C.elevated,
+    borderRadius: 14,
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: C.border,
+  },
   nextStepBtn: {
+    flex: 1,
     backgroundColor: C.accent,
     borderRadius: 14,
     paddingVertical: 16,
@@ -1026,6 +1061,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   saveSessionBtn: {
+    flex: 1,
     backgroundColor: C.accent,
     borderRadius: 14,
     paddingVertical: 16,
