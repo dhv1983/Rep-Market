@@ -201,6 +201,7 @@ export default function SessionScreen() {
   const [prefs, setPrefs] = useState<Preferences>({ favorites: {}, disabled: {} });
   const [loading, setLoading] = useState(true);
   const [elapsed, setElapsed] = useState(0);
+  const [activeStep, setActiveStep] = useState(0);
   const [savedValues, setSavedValues] = useState<Record<string, number>>({});
   const [saved, setSaved] = useState(false);
   const [sessionGroups, setSessionGroups] = useState<SavedSession[]>([]);
@@ -324,7 +325,13 @@ export default function SessionScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setNextSessionTs(null);
     AsyncStorage.removeItem(NEXT_SESSION_KEY);
+    setActiveStep(0);
     setPhase("active");
+  }, []);
+
+  const handleNextStep = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setActiveStep((prev) => prev + 1);
   }, []);
 
   const handleEnd = useCallback(() => {
@@ -473,8 +480,30 @@ export default function SessionScreen() {
         ) : (
           /* ─── IDLE / ACTIVE / LOGGING ─── */
           <>
+            {/* Step progress bar (active phase only) */}
+            {phase === "active" && (
+              <View style={styles.stepHeader}>
+                <View style={styles.stepDots}>
+                  {exercises.map((_, idx) => (
+                    <View
+                      key={idx}
+                      style={[
+                        styles.stepDot,
+                        idx < activeStep && styles.stepDotDone,
+                        idx === activeStep && styles.stepDotActive,
+                      ]}
+                    />
+                  ))}
+                </View>
+                <Text style={styles.stepLabel}>
+                  Step {activeStep + 1} of {exercises.length}
+                </Text>
+              </View>
+            )}
+
             <View style={styles.exerciseList}>
-              {exercises.map((ex, i) => {
+              {(phase === "active" ? [activeStep] : exercises.map((_, i) => i)).map((i) => {
+                const ex = exercises[i];
                 const group = EXERCISE_GROUPS[i];
                 const todayTotal = todayTotals[ex.type] ?? 0;
                 const groupMax = Math.max(
@@ -628,13 +657,23 @@ export default function SessionScreen() {
                 </Pressable>
               )}
               {phase === "active" && (
-                <Pressable
-                  style={({ pressed }) => [styles.endBtn, { opacity: pressed ? 0.85 : 1 }]}
-                  onPress={handleEnd}
-                >
-                  <Feather name="square" size={18} color="#fff" />
-                  <Text style={styles.btnText}>End Session</Text>
-                </Pressable>
+                activeStep < exercises.length - 1 ? (
+                  <Pressable
+                    style={({ pressed }) => [styles.nextStepBtn, { opacity: pressed ? 0.85 : 1 }]}
+                    onPress={handleNextStep}
+                  >
+                    <Text style={styles.btnText}>Next Step</Text>
+                    <Feather name="arrow-right" size={18} color="#fff" />
+                  </Pressable>
+                ) : (
+                  <Pressable
+                    style={({ pressed }) => [styles.endBtn, { opacity: pressed ? 0.85 : 1 }]}
+                    onPress={handleEnd}
+                  >
+                    <Feather name="check" size={18} color="#fff" />
+                    <Text style={styles.btnText}>Finish Session</Text>
+                  </Pressable>
+                )
               )}
               {phase === "logging" && (() => {
                 const doneCount = exercises.filter((e) => (savedValues[e.type] ?? 0) > 0).length;
@@ -845,7 +884,34 @@ const styles = StyleSheet.create({
   },
   eqSessionNoteText: { color: C.dim, fontSize: 12 },
 
+  // ─── Step progress ───
+  stepHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 16,
+  },
+  stepDots: { flexDirection: "row", gap: 6 },
+  stepDot: {
+    width: 28,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: C.elevated,
+  },
+  stepDotDone: { backgroundColor: "rgba(16,185,129,0.4)" },
+  stepDotActive: { backgroundColor: C.accent },
+  stepLabel: { color: C.dim, fontSize: 12, fontWeight: "700", letterSpacing: 0.5 },
+
   // ─── Session flow ───
+  nextStepBtn: {
+    backgroundColor: C.accent,
+    borderRadius: 14,
+    paddingVertical: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
   exerciseList: { gap: 10 },
   exCard: {
     backgroundColor: C.surface,
@@ -860,7 +926,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  exCardActive: { borderColor: "rgba(16,185,129,0.3)" },
+  exCardActive: { borderColor: C.accentBorder, borderWidth: 2 },
   exCardSaved: { borderColor: "rgba(16,185,129,0.4)" },
   exCardSnoozed: {
     borderColor: C.snoozeBorder,
