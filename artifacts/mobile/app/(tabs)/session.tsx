@@ -450,29 +450,39 @@ export default function SessionScreen() {
               </Text>
             </View>
 
+            {/* Bodyweight — always on, full width */}
+            <View style={styles.eqBodyweightBanner}>
+              <Text style={styles.eqChipEmoji}>🤸</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.eqBodyweightLabel}>Bodyweight</Text>
+                <Text style={styles.eqBodyweightSub}>Always available</Text>
+              </View>
+              <View style={styles.eqCheckLocked}>
+                <Feather name="check" size={10} color={C.dim} />
+              </View>
+            </View>
+
+            {/* Optional equipment — 3-column grid */}
             <View style={styles.eqGrid}>
-              {EQUIPMENT_OPTIONS.map((opt) => {
+              {EQUIPMENT_OPTIONS.filter((o) => !o.locked).map((opt) => {
                 const selected = selectedEquipment.includes(opt.id);
-                const locked = opt.locked;
                 return (
                   <Pressable
                     key={opt.id}
-                    onPress={() => !locked && toggleEquipment(opt.id)}
+                    onPress={() => toggleEquipment(opt.id)}
                     style={({ pressed }) => [
                       styles.eqChip,
                       selected && styles.eqChipSelected,
-                      locked && styles.eqChipLocked,
-                      { opacity: pressed && !locked ? 0.75 : 1 },
+                      { opacity: pressed ? 0.75 : 1 },
                     ]}
-                    disabled={locked}
                   >
                     <Text style={styles.eqChipEmoji}>{opt.emoji}</Text>
                     <Text style={[styles.eqChipLabel, selected && styles.eqChipLabelSelected]}>
                       {opt.label}
                     </Text>
                     {selected && (
-                      <View style={[styles.eqCheck, locked && styles.eqCheckLocked]}>
-                        <Feather name="check" size={10} color={locked ? C.dim : "#020617"} />
+                      <View style={styles.eqCheck}>
+                        <Feather name="check" size={10} color="#020617" />
                       </View>
                     )}
                   </Pressable>
@@ -1025,6 +1035,19 @@ const styles = StyleSheet.create({
   eqIntro: { alignItems: "center", gap: 6, paddingVertical: 4 },
   eqIntroTitle: { color: C.text, fontSize: 18, fontWeight: "800", textAlign: "center" },
   eqIntroSub: { color: C.dim, fontSize: 13, textAlign: "center", lineHeight: 19, paddingHorizontal: 16 },
+  eqBodyweightBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: C.elevated,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.border,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  eqBodyweightLabel: { color: C.muted, fontSize: 14, fontWeight: "700" },
+  eqBodyweightSub: { color: C.dim, fontSize: 11, marginTop: 1 },
   eqGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -1038,9 +1061,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: C.border,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     paddingVertical: 12,
-    width: "47%",
+    width: "31%",
     position: "relative",
   },
   eqChipSelected: {
