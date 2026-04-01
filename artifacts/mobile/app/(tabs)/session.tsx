@@ -600,11 +600,11 @@ export default function SessionScreen() {
                         )
                       )}
 
-                      {phase === "active" && (
+                      {phase === "active" && !isExSaved && (
                         <View style={[styles.activeDot, { backgroundColor: ex.color }]} />
                       )}
 
-                      {phase === "logging" && isExSaved && (
+                      {(phase === "logging" || phase === "active") && isExSaved && (
                         <View style={styles.exSavedBadge}>
                           <Feather name="check" size={13} color={C.accent} />
                           <Text style={styles.exSavedText}>
@@ -614,7 +614,7 @@ export default function SessionScreen() {
                       )}
                     </View>
 
-                    {phase === "logging" && !isExSaved && (
+                    {(phase === "logging" || phase === "active") && !isExSaved && (
                       <View style={styles.exInputSection}>
                         <View style={styles.exDivider} />
                         {ex.inputType === "stopwatch" ? (
@@ -667,11 +667,11 @@ export default function SessionScreen() {
                   </Pressable>
                 ) : (
                   <Pressable
-                    style={({ pressed }) => [styles.endBtn, { opacity: pressed ? 0.85 : 1 }]}
-                    onPress={handleEnd}
+                    style={({ pressed }) => [styles.saveSessionBtn, { opacity: pressed ? 0.85 : 1 }]}
+                    onPress={handleFinalSave}
                   >
-                    <Feather name="check" size={18} color="#fff" />
-                    <Text style={styles.btnText}>Finish Session</Text>
+                    <Feather name="check-circle" size={18} color="#fff" />
+                    <Text style={styles.btnText}>Save Session</Text>
                   </Pressable>
                 )
               )}
