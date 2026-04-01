@@ -507,6 +507,16 @@ export default function SessionScreen() {
               )}
             </View>
 
+            {nextSessionTs !== null && countdownMs > 0 && (
+              <View style={styles.countdownCard}>
+                <View style={styles.countdownLeft}>
+                  <Feather name="bell" size={14} color={C.accent} />
+                  <Text style={styles.countdownLabel}>Next session in</Text>
+                </View>
+                <Text style={styles.countdownValue}>{formatCountdown(countdownMs)}</Text>
+              </View>
+            )}
+
             {sessionGroups.length > 0 && (() => {
               const totalSecs = sessionGroups.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0);
               return (
@@ -832,15 +842,6 @@ export default function SessionScreen() {
               </Pressable>
             )}
 
-            {phase === "idle" && nextSessionTs !== null && countdownMs > 0 && (
-              <View style={styles.countdownCard}>
-                <View style={styles.countdownLeft}>
-                  <Feather name="bell" size={14} color={C.accent} />
-                  <Text style={styles.countdownLabel}>Next session in</Text>
-                </View>
-                <Text style={styles.countdownValue}>{formatCountdown(countdownMs)}</Text>
-              </View>
-            )}
 
           </>
         )}
