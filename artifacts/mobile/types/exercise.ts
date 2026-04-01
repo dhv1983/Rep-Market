@@ -9,6 +9,15 @@ export type ExerciseType =
   | "legraises"
   | "deadbug";
 
+export type Equipment =
+  | "bodyweight"
+  | "single_dumbbell"
+  | "double_dumbbell"
+  | "single_kettlebell"
+  | "double_kettlebell"
+  | "hanging_bar"
+  | "dip_bar";
+
 export interface ExerciseRecord {
   id: string;
   exercise_type: ExerciseType;
@@ -28,6 +37,8 @@ export interface ExerciseMeta {
   inputType: "reps" | "stopwatch";
   description: string;
   muscles: string[];
+  equipmentNeeded: Equipment[];
+  equipmentOptional: Equipment[];
 }
 
 export interface ExerciseGroup {
@@ -54,6 +65,8 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         inputType: "reps",
         description: "Start in plank position, lower your chest to the floor, then push back up. Trains chest, shoulders and triceps.",
         muscles: ["Chest", "Shoulders", "Triceps"],
+        equipmentNeeded: ["bodyweight"],
+        equipmentOptional: ["dip_bar"],
       },
       {
         type: "pullups",
@@ -66,6 +79,8 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         inputType: "reps",
         description: "Hang from a bar with palms forward, pull your chin above bar level, then lower with control. Trains back and biceps.",
         muscles: ["Lats", "Biceps", "Core"],
+        equipmentNeeded: ["hanging_bar"],
+        equipmentOptional: [],
       },
       {
         type: "pikepushups",
@@ -78,6 +93,8 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         inputType: "reps",
         description: "Form an inverted-V with hips high, bend elbows to lower your head toward the floor, then push up. Targets shoulders.",
         muscles: ["Shoulders", "Triceps", "Upper Back"],
+        equipmentNeeded: ["bodyweight"],
+        equipmentOptional: [],
       },
     ],
   },
@@ -97,6 +114,8 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         inputType: "reps",
         description: "Stand with feet shoulder-width apart, bend knees and lower hips as if sitting back, then stand up. Builds quads, glutes and core.",
         muscles: ["Quads", "Glutes", "Hamstrings"],
+        equipmentNeeded: ["bodyweight"],
+        equipmentOptional: ["single_dumbbell", "double_dumbbell", "single_kettlebell", "double_kettlebell"],
       },
       {
         type: "glutebridges",
@@ -109,6 +128,8 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         inputType: "reps",
         description: "Lie on your back with knees bent, drive hips upward squeezing your glutes at the top, then lower. Activates glutes and lower back.",
         muscles: ["Glutes", "Hamstrings", "Lower Back"],
+        equipmentNeeded: ["bodyweight"],
+        equipmentOptional: ["single_dumbbell", "double_dumbbell", "single_kettlebell"],
       },
       {
         type: "lunges",
@@ -121,6 +142,8 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         inputType: "reps",
         description: "Step forward and lower your back knee toward the ground keeping your torso upright, then return. Works quads, glutes and balance.",
         muscles: ["Quads", "Glutes", "Calves"],
+        equipmentNeeded: ["bodyweight"],
+        equipmentOptional: ["single_dumbbell", "double_dumbbell", "single_kettlebell", "double_kettlebell"],
       },
     ],
   },
@@ -140,6 +163,8 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         inputType: "stopwatch",
         description: "Support your body on forearms and toes, keeping a straight line from head to heels. Builds deep core stability and endurance.",
         muscles: ["Core", "Shoulders", "Glutes"],
+        equipmentNeeded: ["bodyweight"],
+        equipmentOptional: [],
       },
       {
         type: "legraises",
@@ -152,6 +177,8 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         inputType: "reps",
         description: "Lie flat on your back, raise straight legs to 90°, then lower them slowly without touching the floor. Targets lower abs.",
         muscles: ["Lower Abs", "Hip Flexors", "Core"],
+        equipmentNeeded: ["bodyweight"],
+        equipmentOptional: ["hanging_bar"],
       },
       {
         type: "deadbug",
@@ -164,6 +191,8 @@ export const EXERCISE_GROUPS: ExerciseGroup[] = [
         inputType: "reps",
         description: "Lie on your back with arms and legs raised. Extend the opposite arm and leg toward the floor while keeping your lower back pressed down. Core anti-rotation.",
         muscles: ["Core", "Lower Back", "Hip Flexors"],
+        equipmentNeeded: ["bodyweight"],
+        equipmentOptional: [],
       },
     ],
   },
