@@ -1063,7 +1063,8 @@ const styles = StyleSheet.create({
     borderColor: C.border,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    width: "47%",
+    flexBasis: "47%",
+    flexGrow: 1,
     position: "relative",
   },
   eqChipSelected: {
