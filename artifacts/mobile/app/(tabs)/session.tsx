@@ -511,7 +511,7 @@ export default function SessionScreen() {
               <View style={styles.countdownCard}>
                 <View style={styles.countdownLeft}>
                   <Feather name="bell" size={14} color={C.accent} />
-                  <Text style={styles.countdownLabel}>Next session in</Text>
+                  <Text style={styles.countdownLabel}>Next Session Reminder in:</Text>
                 </View>
                 <Text style={styles.countdownValue}>{formatCountdown(countdownMs)}</Text>
               </View>
