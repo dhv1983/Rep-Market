@@ -14,7 +14,7 @@ import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { useApp } from "@/context/AppContext";
-import { EXERCISE_GROUPS, EXERCISES, ExerciseMeta } from "@/types/exercise";
+import { Equipment, EXERCISE_GROUPS, EXERCISES, ExerciseMeta } from "@/types/exercise";
 import { getTodayTotalsForTypes } from "@/storage/db";
 import { Preferences, loadPreferences } from "@/storage/preferences";
 import { scheduleSessionReminder } from "@/utils/notifications";
@@ -45,6 +45,16 @@ const SESSIONS_LOG_KEY = "repmarket_sessions_log";
 const NEXT_SESSION_KEY = "repmarket_next_session_ts";
 
 const EXERCISE_META = Object.fromEntries(EXERCISES.map((e) => [e.type, e]));
+
+const EQUIPMENT_OPTIONS: { id: Equipment; label: string; emoji: string; locked?: boolean }[] = [
+  { id: "bodyweight",        label: "Bodyweight",    emoji: "🤸", locked: true },
+  { id: "hanging_bar",       label: "Hanging Bar",   emoji: "🏗️" },
+  { id: "dip_bar",           label: "Dip Bar",       emoji: "⬛" },
+  { id: "single_dumbbell",   label: "1 Dumbbell",    emoji: "🏋️" },
+  { id: "double_dumbbell",   label: "2 Dumbbells",   emoji: "🏋️" },
+  { id: "single_kettlebell", label: "1 Kettlebell",  emoji: "⚫" },
+  { id: "double_kettlebell", label: "2 Kettlebells", emoji: "⚫" },
+];
 
 interface SavedSession {
   id: string;
@@ -98,7 +108,7 @@ function formatTime(ts: number): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-type Phase = "idle" | "active" | "logging";
+type Phase = "equipment" | "idle" | "active" | "logging";
 type SnoozeMap = Record<string, number>;
 
 function formatElapsed(seconds: number): string {
@@ -150,14 +160,21 @@ async function removeSnooze(type: string): Promise<void> {
 function buildSmartSession(
   totals: Record<string, number>,
   snoozes: SnoozeMap,
-  prefs: Preferences
+  prefs: Preferences,
+  availableEquipment: Equipment[]
 ): ExerciseMeta[] {
+  const eqSet = new Set(availableEquipment);
   return EXERCISE_GROUPS.map((group) => {
     const favType = prefs.favorites[group.label];
     const notDisabled = group.exercises.filter((e) => !prefs.disabled[e.type]);
     const base = notDisabled.length > 0 ? notDisabled : group.exercises;
-    const notSnoozed = base.filter((e) => !snoozes[e.type]);
-    const pool = notSnoozed.length > 0 ? notSnoozed : base;
+
+    // Filter by what equipment is available
+    const equipOk = base.filter((e) => e.equipmentNeeded.every((eq) => eqSet.has(eq)));
+    const pool1 = equipOk.length > 0 ? equipOk : base; // fallback if nothing matches
+
+    const notSnoozed = pool1.filter((e) => !snoozes[e.type]);
+    const pool = notSnoozed.length > 0 ? notSnoozed : pool1;
 
     if (favType) {
       const fav = pool.find((e) => e.type === favType);
@@ -176,7 +193,8 @@ export default function SessionScreen() {
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const botPad = Platform.OS === "web" ? 34 : 0;
 
-  const [phase, setPhase] = useState<Phase>("idle");
+  const [phase, setPhase] = useState<Phase>("equipment");
+  const [selectedEquipment, setSelectedEquipment] = useState<Equipment[]>(["bodyweight"]);
   const [exercises, setExercises] = useState<ExerciseMeta[]>([]);
   const [todayTotals, setTodayTotals] = useState<Record<string, number>>({});
   const [snoozes, setSnoozes] = useState<SnoozeMap>({});
@@ -191,7 +209,8 @@ export default function SessionScreen() {
   const [countdownMs, setCountdownMs] = useState<number>(0);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const loadAndSelect = useCallback(async () => {
+  // Load all data (without building session)
+  const loadData = useCallback(async () => {
     setLoading(true);
     const today = todayString();
     const [allTotals, activeSnoozes, activePrefs, todaySessions] = await Promise.all([
@@ -203,7 +222,6 @@ export default function SessionScreen() {
     setTodayTotals(allTotals);
     setSnoozes(activeSnoozes);
     setPrefs(activePrefs);
-    setExercises(buildSmartSession(allTotals, activeSnoozes, activePrefs));
     setSessionGroups(todaySessions);
     try {
       const raw = await AsyncStorage.getItem(NEXT_SESSION_KEY);
@@ -214,11 +232,18 @@ export default function SessionScreen() {
       }
     } catch {}
     setLoading(false);
+    return { allTotals, activeSnoozes, activePrefs };
   }, []);
 
+  // Load data and rebuild session (for snooze/unsnooze while in idle)
+  const loadAndRebuild = useCallback(async (equipment: Equipment[]) => {
+    const { allTotals, activeSnoozes, activePrefs } = await loadData();
+    setExercises(buildSmartSession(allTotals, activeSnoozes, activePrefs, equipment));
+  }, [loadData]);
+
   useEffect(() => {
-    loadAndSelect();
-  }, [loadAndSelect]);
+    loadData();
+  }, [loadData]);
 
   useEffect(() => {
     if (phase === "active") {
@@ -249,12 +274,27 @@ export default function SessionScreen() {
     return () => { if (countdownRef.current) clearInterval(countdownRef.current); };
   }, [nextSessionTs]);
 
+  const toggleEquipment = useCallback((id: Equipment) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedEquipment((prev) => {
+      if (prev.includes(id)) return prev.filter((e) => e !== id);
+      return [...prev, id];
+    });
+  }, []);
+
+  const handleConfirmEquipment = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setExercises(buildSmartSession(todayTotals, snoozes, prefs, selectedEquipment));
+    setPhase("idle");
+  }, [todayTotals, snoozes, prefs, selectedEquipment]);
+
   const handleShuffleExercise = useCallback((groupIndex: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const group = EXERCISE_GROUPS[groupIndex];
     const current = exercises[groupIndex];
+    const eqSet = new Set(selectedEquipment);
     const available = group.exercises.filter(
-      (e) => e.type !== current.type && !prefs.disabled[e.type]
+      (e) => e.type !== current.type && !prefs.disabled[e.type] && e.equipmentNeeded.every((eq) => eqSet.has(eq))
     );
     const notSnoozed = available.filter((e) => !snoozes[e.type]);
     const pool = notSnoozed.length > 0
@@ -265,20 +305,20 @@ export default function SessionScreen() {
     if (pool.length === 0) return;
     const next = pool[Math.floor(Math.random() * pool.length)];
     setExercises((prev) => prev.map((e, idx) => (idx === groupIndex ? next : e)));
-  }, [exercises, snoozes, prefs]);
+  }, [exercises, snoozes, prefs, selectedEquipment]);
 
   const handleSnooze = useCallback(async (ex: ExerciseMeta) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const expiry = Date.now() + SNOOZE_DURATION;
     await saveSnooze(ex.type, expiry);
-    await loadAndSelect();
-  }, [loadAndSelect]);
+    await loadAndRebuild(selectedEquipment);
+  }, [loadAndRebuild, selectedEquipment]);
 
   const handleUnsnooze = useCallback(async (ex: ExerciseMeta) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await removeSnooze(ex.type);
-    await loadAndSelect();
-  }, [loadAndSelect]);
+    await loadAndRebuild(selectedEquipment);
+  }, [loadAndRebuild, selectedEquipment]);
 
   const handleStart = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -316,10 +356,16 @@ export default function SessionScreen() {
     setSaved(true);
     setTimeout(async () => {
       setSaved(false);
-      setPhase("idle");
-      await loadAndSelect();
+      await loadData();
+      setPhase("equipment");
     }, 1800);
-  }, [savedValues, exercises, elapsed, loadAndSelect, prefs.session]);
+  }, [savedValues, exercises, elapsed, loadData, prefs.session]);
+
+  const headerSubtitle =
+    phase === "equipment" ? "Choose available equipment" :
+    phase === "idle" ? "Suggested based on today" :
+    phase === "active" ? "Session in progress" :
+    "Log your reps";
 
   return (
     <View style={[styles.container, { paddingTop: topPad }]}>
@@ -328,15 +374,22 @@ export default function SessionScreen() {
       <View style={styles.header}>
         <View>
           <Text style={styles.title}>Session</Text>
-          {phase === "idle" && !loading && (
-            <Text style={styles.subtitle}>Suggested based on today</Text>
-          )}
+          <Text style={styles.subtitle}>{headerSubtitle}</Text>
         </View>
         {phase === "active" && (
           <View style={styles.timerBadge}>
             <Feather name="clock" size={13} color={C.accent} />
             <Text style={styles.timerText}>{formatElapsed(elapsed)}</Text>
           </View>
+        )}
+        {phase === "idle" && (
+          <Pressable
+            onPress={() => setPhase("equipment")}
+            style={({ pressed }) => [styles.changeEqBtn, { opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Feather name="sliders" size={13} color={C.dim} />
+            <Text style={styles.changeEqText}>Equipment</Text>
+          </Pressable>
         )}
       </View>
 
@@ -350,12 +403,75 @@ export default function SessionScreen() {
             <Text style={styles.savedText}>Session saved!</Text>
             <Text style={styles.bannerSub}>Recalculating next session…</Text>
           </View>
-        ) : loading ? (
-          <View style={styles.banner}>
-            <ActivityIndicator color={C.accent} />
-            <Text style={styles.bannerSub}>Analyzing today's activity…</Text>
+        ) : phase === "equipment" ? (
+          /* ─── EQUIPMENT PICKER ─── */
+          <View style={styles.eqSection}>
+            <View style={styles.eqIntro}>
+              <Feather name="package" size={20} color={C.accent} />
+              <Text style={styles.eqIntroTitle}>What do you have today?</Text>
+              <Text style={styles.eqIntroSub}>
+                We'll recommend exercises that match your available equipment.
+              </Text>
+            </View>
+
+            <View style={styles.eqGrid}>
+              {EQUIPMENT_OPTIONS.map((opt) => {
+                const selected = selectedEquipment.includes(opt.id);
+                const locked = opt.locked;
+                return (
+                  <Pressable
+                    key={opt.id}
+                    onPress={() => !locked && toggleEquipment(opt.id)}
+                    style={({ pressed }) => [
+                      styles.eqChip,
+                      selected && styles.eqChipSelected,
+                      locked && styles.eqChipLocked,
+                      { opacity: pressed && !locked ? 0.75 : 1 },
+                    ]}
+                    disabled={locked}
+                  >
+                    <Text style={styles.eqChipEmoji}>{opt.emoji}</Text>
+                    <Text style={[styles.eqChipLabel, selected && styles.eqChipLabelSelected]}>
+                      {opt.label}
+                    </Text>
+                    {selected && (
+                      <View style={[styles.eqCheck, locked && styles.eqCheckLocked]}>
+                        <Feather name="check" size={10} color={locked ? C.dim : "#020617"} />
+                      </View>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.eqCta}>
+              {loading ? (
+                <View style={styles.eqLoadingRow}>
+                  <ActivityIndicator size="small" color={C.accent} />
+                  <Text style={styles.eqLoadingText}>Analyzing today's activity…</Text>
+                </View>
+              ) : (
+                <Pressable
+                  style={({ pressed }) => [styles.buildBtn, { opacity: pressed ? 0.85 : 1 }]}
+                  onPress={handleConfirmEquipment}
+                >
+                  <Feather name="zap" size={18} color="#fff" />
+                  <Text style={styles.btnText}>Build Session</Text>
+                </Pressable>
+              )}
+            </View>
+
+            {sessionGroups.length > 0 && (
+              <View style={styles.eqSessionNote}>
+                <Feather name="layers" size={12} color={C.accent} />
+                <Text style={styles.eqSessionNoteText}>
+                  {sessionGroups.length} session{sessionGroups.length > 1 ? "s" : ""} already logged today
+                </Text>
+              </View>
+            )}
           </View>
         ) : (
+          /* ─── IDLE / ACTIVE / LOGGING ─── */
           <>
             <View style={styles.exerciseList}>
               {exercises.map((ex, i) => {
@@ -369,7 +485,6 @@ export default function SessionScreen() {
                 const groupHasAlternatives = group.exercises.length > 1;
                 const canSnooze = groupHasAlternatives && !isSnoozed && phase === "idle";
                 const canShuffle = groupHasAlternatives && !isSnoozed && phase === "idle";
-
                 const isExSaved = (savedValues[ex.type] ?? 0) > 0;
 
                 return (
@@ -644,8 +759,93 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 20,
   },
-  timerText: { color: C.accent, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  timerText: { color: C.accent, fontSize: 14, fontWeight: "700" },
+  changeEqBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: C.elevated,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  changeEqText: { color: C.dim, fontSize: 12, fontWeight: "600" },
+
   scroll: { paddingTop: 20, paddingHorizontal: 16 },
+
+  // ─── Equipment picker ───
+  eqSection: { gap: 24 },
+  eqIntro: { alignItems: "center", gap: 8, paddingVertical: 8 },
+  eqIntroTitle: { color: C.text, fontSize: 18, fontWeight: "800", textAlign: "center" },
+  eqIntroSub: { color: C.dim, fontSize: 13, textAlign: "center", lineHeight: 19, paddingHorizontal: 16 },
+  eqGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  eqChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: C.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.border,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    width: "47%",
+    position: "relative",
+  },
+  eqChipSelected: {
+    borderColor: C.accentBorder,
+    backgroundColor: C.accentDim,
+  },
+  eqChipLocked: {
+    borderColor: C.border,
+    backgroundColor: C.elevated,
+    opacity: 0.75,
+  },
+  eqChipEmoji: { fontSize: 18 },
+  eqChipLabel: { color: C.muted, fontSize: 13, fontWeight: "600", flex: 1 },
+  eqChipLabelSelected: { color: C.accent },
+  eqCheck: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: C.accent,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  eqCheckLocked: { backgroundColor: C.elevated },
+  eqCta: { marginTop: 4 },
+  eqLoadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    paddingVertical: 16,
+  },
+  eqLoadingText: { color: C.dim, fontSize: 13 },
+  buildBtn: {
+    backgroundColor: C.accent,
+    borderRadius: 14,
+    paddingVertical: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  eqSessionNote: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    justifyContent: "center",
+  },
+  eqSessionNoteText: { color: C.dim, fontSize: 12 },
+
+  // ─── Session flow ───
   exerciseList: { gap: 10 },
   exCard: {
     backgroundColor: C.surface,
@@ -667,15 +867,8 @@ const styles = StyleSheet.create({
     backgroundColor: C.snoozeDim,
     opacity: 0.75,
   },
-  exInputSection: {
-    paddingHorizontal: 14,
-    paddingBottom: 14,
-  },
-  exDivider: {
-    height: 1,
-    backgroundColor: C.elevated,
-    marginBottom: 12,
-  },
+  exInputSection: { paddingHorizontal: 14, paddingBottom: 14 },
+  exDivider: { height: 1, backgroundColor: C.elevated, marginBottom: 12 },
   exSavedBadge: {
     flexDirection: "row",
     alignItems: "center",
@@ -689,13 +882,7 @@ const styles = StyleSheet.create({
   },
   exSavedText: { color: C.accent, fontSize: 13, fontWeight: "700" },
   exLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
-  exIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  exIconCircle: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   exEmoji: { fontSize: 22 },
   exTopRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 1 },
   groupTag: { fontSize: 10, fontWeight: "700", letterSpacing: 1 },
@@ -735,12 +922,7 @@ const styles = StyleSheet.create({
   exName: { color: C.text, fontSize: 15, fontWeight: "700" },
   exUnit: { color: C.dim, fontSize: 12, marginTop: 2 },
   activeDot: { width: 8, height: 8, borderRadius: 4 },
-  cardActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginLeft: 8,
-  },
+  cardActions: { flexDirection: "row", alignItems: "center", gap: 6, marginLeft: 8 },
   iconBtn: {
     width: 32,
     height: 32,
@@ -754,25 +936,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.snoozeBorder,
   },
-  balanceNote: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 7,
-    marginTop: 14,
-    paddingHorizontal: 4,
-  },
+  balanceNote: { flexDirection: "row", alignItems: "flex-start", gap: 7, marginTop: 14, paddingHorizontal: 4 },
   balanceText: { color: C.dim, fontSize: 12, flex: 1, lineHeight: 17 },
   cta: { marginTop: 24 },
-  logProgress: {
-    alignItems: "center",
-    paddingVertical: 12,
-  },
-  logProgressText: {
-    color: C.dim,
-    fontSize: 13,
-    fontWeight: "600",
-    letterSpacing: 0.5,
-  },
+  logProgress: { alignItems: "center", paddingVertical: 12 },
+  logProgressText: { color: C.dim, fontSize: 13, fontWeight: "600", letterSpacing: 0.5 },
   startBtn: {
     backgroundColor: C.accent,
     borderRadius: 14,
@@ -801,12 +969,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   btnText: { color: "#fff", fontSize: 16, fontWeight: "700" },
-  banner: {
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
-    paddingVertical: 80,
-  },
+  banner: { alignItems: "center", justifyContent: "center", gap: 12, paddingVertical: 80 },
   savedText: { color: C.text, fontSize: 20, fontWeight: "700" },
   bannerSub: { color: C.dim, fontSize: 13 },
   countdownCard: {
@@ -821,27 +984,10 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     marginTop: 16,
   },
-  countdownLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  countdownLabel: {
-    color: C.accent,
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  countdownValue: {
-    color: C.accent,
-    fontSize: 24,
-    fontWeight: "800",
-    letterSpacing: 1,
-  },
-  summaryRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 20,
-  },
+  countdownLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
+  countdownLabel: { color: C.accent, fontSize: 13, fontWeight: "600" },
+  countdownValue: { color: C.accent, fontSize: 24, fontWeight: "800", letterSpacing: 1 },
+  summaryRow: { flexDirection: "row", gap: 10, marginTop: 20 },
   summaryChip: {
     flexDirection: "row",
     alignItems: "center",
@@ -855,16 +1001,8 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
   },
-  summaryChipText: {
-    color: C.accent,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  logGroupDuration: {
-    color: C.dim,
-    fontSize: 11,
-    fontWeight: "500",
-  },
+  summaryChipText: { color: C.accent, fontSize: 13, fontWeight: "700" },
+  logGroupDuration: { color: C.dim, fontSize: 11, fontWeight: "500" },
   logSection: {
     marginTop: 28,
     backgroundColor: C.surface,
@@ -882,43 +1020,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: C.elevated,
   },
-  logSectionTitle: {
-    color: C.dim,
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1,
-  },
-  logEmpty: {
-    paddingVertical: 20,
-    alignItems: "center",
-  },
+  logSectionTitle: { color: C.dim, fontSize: 11, fontWeight: "700", letterSpacing: 1 },
+  logEmpty: { paddingVertical: 20, alignItems: "center" },
   logEmptyText: { color: C.dim, fontSize: 13 },
-  logGroup: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  logGroupBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: C.elevated,
-  },
-  logGroupHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    marginBottom: 10,
-  },
-  logGroupTime: {
-    color: C.accent,
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 0.5,
-  },
+  logGroup: { paddingHorizontal: 14, paddingVertical: 12 },
+  logGroupBorder: { borderBottomWidth: 1, borderBottomColor: C.elevated },
+  logGroupHeader: { flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 10 },
+  logGroupTime: { color: C.accent, fontSize: 12, fontWeight: "700", letterSpacing: 0.5 },
   logGroupRows: { gap: 8 },
-  logRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
+  logRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   logRowEmoji: { fontSize: 15, width: 22 },
   logRowName: { color: C.muted, fontSize: 13, flex: 1 },
   logRowValue: { fontSize: 13, fontWeight: "700" },
