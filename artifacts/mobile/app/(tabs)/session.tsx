@@ -729,13 +729,21 @@ export default function SessionScreen() {
 
             <View style={styles.cta}>
               {phase === "idle" && (
-                <Pressable
-                  style={({ pressed }) => [styles.startBtn, { opacity: pressed ? 0.85 : 1 }]}
-                  onPress={handleStart}
-                >
-                  <Feather name="play" size={18} color="#fff" />
-                  <Text style={styles.btnText}>Start Session</Text>
-                </Pressable>
+                <View style={styles.stepNavRow}>
+                  <Pressable
+                    style={({ pressed }) => [styles.backStepBtn, { opacity: pressed ? 0.7 : 1 }]}
+                    onPress={() => setPhase("equipment")}
+                  >
+                    <Feather name="arrow-left" size={18} color={C.dim} />
+                  </Pressable>
+                  <Pressable
+                    style={({ pressed }) => [styles.startBtn, { opacity: pressed ? 0.85 : 1 }]}
+                    onPress={handleStart}
+                  >
+                    <Feather name="play" size={18} color="#fff" />
+                    <Text style={styles.btnText}>Start Session</Text>
+                  </Pressable>
+                </View>
               )}
               {phase === "active" && (
                 activeStep < exercises.length - 1 ? (
@@ -1225,6 +1233,7 @@ const styles = StyleSheet.create({
   logProgress: { alignItems: "center", paddingVertical: 12 },
   logProgressText: { color: C.dim, fontSize: 13, fontWeight: "600", letterSpacing: 0.5 },
   startBtn: {
+    flex: 1,
     backgroundColor: C.accent,
     borderRadius: 14,
     paddingVertical: 16,
