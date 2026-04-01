@@ -13,7 +13,7 @@ import {
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
-import { EXERCISE_GROUPS } from "@/types/exercise";
+import { Equipment, EXERCISE_GROUPS } from "@/types/exercise";
 import {
   Preferences,
   SessionSettings,
@@ -40,6 +40,16 @@ const C = {
   goldDim: "rgba(245,158,11,0.12)",
   goldBorder: "rgba(245,158,11,0.3)",
   overlay: "rgba(0,0,0,0.7)",
+};
+
+const EQUIPMENT_SHORT: Record<Equipment, string> = {
+  bodyweight:        "BW",
+  hanging_bar:       "Bar",
+  dip_bar:           "Dip",
+  single_dumbbell:   "1×DB",
+  double_dumbbell:   "2×DB",
+  single_kettlebell: "1×KB",
+  double_kettlebell: "2×KB",
 };
 
 const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
@@ -338,7 +348,20 @@ export default function ProfileScreen() {
 
                         <View style={styles.exInfo}>
                           <Text style={[styles.exName, isDisabled && { color: C.dim }]}>{ex.label}</Text>
-                          <Text style={styles.exUnit}>{ex.unitLabel}</Text>
+                          <View style={styles.equipRow}>
+                            <Text style={styles.exUnit}>{ex.unitLabel}</Text>
+                            <Text style={styles.equipDot}>·</Text>
+                            {ex.equipmentNeeded.map((e) => (
+                              <View key={e} style={[styles.equipPill, { backgroundColor: `${ex.color}18`, borderColor: `${ex.color}35` }]}>
+                                <Text style={[styles.equipText, { color: ex.color }]}>{EQUIPMENT_SHORT[e]}</Text>
+                              </View>
+                            ))}
+                            {ex.equipmentOptional.map((e) => (
+                              <View key={e} style={styles.equipPillOpt}>
+                                <Text style={styles.equipTextOpt}>+{EQUIPMENT_SHORT[e]}</Text>
+                              </View>
+                            ))}
+                          </View>
                         </View>
 
                         <View style={styles.exActions}>
@@ -493,7 +516,25 @@ const styles = StyleSheet.create({
   exEmoji: { fontSize: 20 },
   exInfo: { flex: 1 },
   exName: { color: C.text, fontSize: 15, fontWeight: "700" },
-  exUnit: { color: C.dim, fontSize: 12, marginTop: 1 },
+  exUnit: { color: C.dim, fontSize: 11 },
+  equipRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 4, marginTop: 3 },
+  equipDot: { color: C.dim, fontSize: 10 },
+  equipPill: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+    borderWidth: 1,
+  },
+  equipText: { fontSize: 9, fontWeight: "700", letterSpacing: 0.3 },
+  equipPillOpt: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: "transparent",
+  },
+  equipTextOpt: { color: C.dim, fontSize: 9, fontWeight: "500" },
   exActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   starBtn: {
     width: 32,
