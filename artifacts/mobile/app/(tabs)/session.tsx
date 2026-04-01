@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -734,9 +735,22 @@ export default function SessionScreen() {
                 style={({ pressed }) => [styles.abandonBtn, { opacity: pressed ? 0.6 : 1 }]}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setSavedValues({});
-                  setActiveStep(0);
-                  setPhase("equipment");
+                  Alert.alert(
+                    "End Session?",
+                    "All progress from this session will be lost.",
+                    [
+                      { text: "Keep Going", style: "cancel" },
+                      {
+                        text: "End Session",
+                        style: "destructive",
+                        onPress: () => {
+                          setSavedValues({});
+                          setActiveStep(0);
+                          setPhase("equipment");
+                        },
+                      },
+                    ]
+                  );
                 }}
               >
                 <Feather name="x" size={13} color={C.dim} />
