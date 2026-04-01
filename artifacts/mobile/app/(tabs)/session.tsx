@@ -1305,7 +1305,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    marginTop: 16,
   },
   countdownLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
   countdownLabel: { color: C.accent, fontSize: 13, fontWeight: "600" },
