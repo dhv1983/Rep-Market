@@ -659,6 +659,21 @@ export default function SessionScreen() {
               </View>
             )}
 
+            {phase === "active" && (
+              <Pressable
+                style={({ pressed }) => [styles.abandonBtn, { opacity: pressed ? 0.6 : 1 }]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setSavedValues({});
+                  setActiveStep(0);
+                  setPhase("equipment");
+                }}
+              >
+                <Feather name="x" size={13} color={C.dim} />
+                <Text style={styles.abandonText}>End Session</Text>
+              </Pressable>
+            )}
+
             <View style={styles.cta}>
               {phase === "idle" && (
                 <Pressable
@@ -934,6 +949,14 @@ const styles = StyleSheet.create({
   stepDotDone: { backgroundColor: "rgba(16,185,129,0.4)" },
   stepDotActive: { backgroundColor: C.accent },
   stepLabel: { color: C.dim, fontSize: 12, fontWeight: "700", letterSpacing: 0.5 },
+  abandonBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    paddingVertical: 14,
+  },
+  abandonText: { color: C.dim, fontSize: 13, fontWeight: "600" },
 
   // ─── Session flow ───
   stepNavRow: {
